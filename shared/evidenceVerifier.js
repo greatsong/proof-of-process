@@ -8,17 +8,24 @@ import { looksLikeInstruction, REMOVED_MARK } from './instructions.js'
 
 const MIN_QUOTE_CHARS = 4
 
-/** 띄어쓰기, 문장부호, 보이지 않는 글자를 빼고 비교한다. */
+/**
+ * 띄어쓰기, 따옴표, 문장 끝 부호, 보이지 않는 글자를 빼고 비교한다.
+ * 부등호, 등호, 음수, 소수점처럼 뜻을 바꾸는 기호는 남긴다('x<3'과 'x>3'은 다른 말이다).
+ */
 export function normalizeForMatch(text) {
     return String(text ?? '')
         .normalize('NFC')
         .toLowerCase()
-        .replace(/[^\p{L}\p{N}]+/gu, '')
+        .replace(/(^|\n)\s*(?:[-*+•>]\s+)+/g, '$1')
+        .replace(/\*{2,}/g, '')
+        .replace(/[−–—]/g, '-')
+        .replace(/!(?!=)|[.,](?!\d)|(?<!\d)[.,]/g, '')
+        .replace(/[^\p{L}\p{N}<>=≤≥≠!+\-*/%^.,]+/gu, '')
 }
 
 /** 'ㅇㅋ', '더 길게'처럼 짧은 말은 낱말째로 있을 때만 있는 것으로 본다. */
 function hasWords(text, short) {
-    const words = String(text).split(/[^\p{L}\p{N}]+/u).map(normalizeForMatch).filter(Boolean)
+    const words = String(text).split(/\s+/).map(normalizeForMatch).filter(Boolean)
     return words.some((_, i) => {
         let joined = ''
         for (let j = i; j < words.length && joined.length < short.length; j++) joined += words[j]

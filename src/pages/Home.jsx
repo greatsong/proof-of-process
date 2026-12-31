@@ -227,7 +227,7 @@ function Home() {
                     </div>
                 )}
 
-                {step !== 2 && history.length > 0 && (
+                {step === 1 && history.length > 0 && (
                     <Suspense fallback={null}>
                         <GrowthChart history={history} onClear={handleClearHistory} />
                     </Suspense>

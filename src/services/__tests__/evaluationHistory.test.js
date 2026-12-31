@@ -4,7 +4,6 @@ import { saveEvaluationToHistory, getEvaluationHistory, clearEvaluationHistory }
 describe('evaluationHistory', () => {
     const mockResult = {
         totalScore: 85,
-        grade: 'B+',
         criteriaScores: [
             { name: '질문의 명확성', score: 4, maxScore: 5, percentage: 80 },
             { name: '반복적 개선', score: 3, maxScore: 5, percentage: 60 },
@@ -20,13 +19,12 @@ describe('evaluationHistory', () => {
         expect(history[1].totalScore).toBe(70)
     })
 
-    it('entry에 id, date, rubricName, totalScore, grade 포함', () => {
+    it('entry에 id, date, rubricName, totalScore 포함', () => {
         const entry = saveEvaluationToHistory(mockResult, '테스트 루브릭')
         expect(entry).toHaveProperty('id')
         expect(entry).toHaveProperty('date')
         expect(entry.rubricName).toBe('테스트 루브릭')
         expect(entry.totalScore).toBe(85)
-        expect(entry.grade).toBe('B+')
     })
 
     it('50개 초과 시 오래된 항목 자동 삭제', () => {

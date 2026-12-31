@@ -1,12 +1,10 @@
 /** 평가 결과 화면과 PDF 저장 */
-import { lazy, Suspense, useRef, useState } from 'react'
-import { getGradeColor } from '../../constants'
+import { useRef, useState } from 'react'
 import { describeCounts } from '../../../shared/privacy.js'
-import ScoreOverview from './ScoreOverview'
+import ResultSummary from './ResultSummary'
+import CheckActivity from './CheckActivity'
 import CriteriaDetail from './CriteriaDetail'
 import '../EvaluationResult.css'
-
-const RadarChart = lazy(() => import('./RadarChart'))
 
 const PDF_OPTIONS = {
     margin: 10,
@@ -14,7 +12,7 @@ const PDF_OPTIONS = {
     html2canvas: { scale: 2, useCORS: true, logging: false, scrollY: 0, windowWidth: 794, backgroundColor: '#ffffff' },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
     // 이 묶음들은 두 쪽으로 잘리지 않게 한다.
-    pagebreak: { mode: [], avoid: ['.highlight-sections', '.characteristics', '.radar-chart-section', '.score-head', '.detail-item', '.suggestions', '.conversation-flow'] },
+    pagebreak: { mode: [], before: '.pdf-details-page', avoid: ['.summary-card', '.criterion'] },
 }
 
 /** 가린 정보와 뺀 문장을 알려 준다. */
@@ -48,9 +46,9 @@ function EvaluationResult({ result, masked, removedInstructions = 0, rubricName,
             const parts = ['AI대화평가', studentId.trim(), studentName.trim(), new Date().toISOString().slice(0, 10)]
             document.body.classList.add('is-pdf-rendering')
             await new Promise(resolve => setTimeout(resolve, 500))
-            // 그래프는 캔버스를 빼고 RadarChart가 만들어 둔 그림으로 넣는다.
+            // 종이에는 접힌 점수와 근거까지 모두 펼쳐 넣는다.
             const report = reportRef.current.cloneNode(true)
-            report.querySelectorAll('canvas').forEach(canvas => canvas.remove())
+            report.querySelectorAll('details').forEach(d => { d.open = true })
             await html2pdf()
                 .set({ ...PDF_OPTIONS, filename: `${parts.filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf` })
                 .from(report)
@@ -98,11 +96,8 @@ function EvaluationResult({ result, masked, removedInstructions = 0, rubricName,
                         </div>
                     )}
 
-                    <ScoreOverview result={result} gradeColors={getGradeColor(result.grade)} />
-
-                    <Suspense fallback={null}>
-                        <RadarChart criteriaScores={result.criteriaScores} />
-                    </Suspense>
+                    <ResultSummary result={result} />
+                    <CheckActivity />
                 </div>
 
                 <div className="pdf-details-page">

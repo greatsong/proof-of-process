@@ -57,20 +57,16 @@ export async function fakeAi({ prompt, schema }) {
     const scores = [4, 4, 3, 5, 3, 4, 2, 4]
     const criteria = Object.fromEntries(Object.keys(schema.properties.criteria.properties).map((key, i) => [key, {
         evidence: said.length > 0 ? [said[i % said.length]] : [],
-        reason: '[개발용 예시] 조건을 밝혀 물었고, 답을 받은 뒤 부족한 곳을 다시 물었습니다.',
+        reason: said.length > 0 ? '[개발용 예시] 답에서 빠진 곳을 짚어 다시 물었어요. 다시 받은 답이 나아졌는지까지 말하면 한 단계 올라가요.' : '',
+        // 학생 말이 하나뿐인 대화는 첫 항목만 채점해 '알 수 없음' 화면을 볼 수 있게 한다.
+        canJudge: said.length > 1 || i === 0,
         score: scores[i % scores.length],
-        strengths: '[개발용 예시] 답을 그대로 받지 않고 한 번 더 물었습니다.',
-        weaknesses: '[개발용 예시] 답이 맞는지 다른 자료로 확인한 모습은 보이지 않습니다.',
-        improvement: '[개발용 예시] "이 숫자는 어디서 나왔어? 교과서와 다른데 어느 쪽이 맞아?"',
-        nextStep: '[개발용 예시] 답에서 숫자 하나를 골라 교과서나 공식 자료와 비교해 보세요.',
     }]))
+    const best = said.at(-1) || { turn: 0, quote: '' }
     return {
         criteria,
-        characteristics: ['[개발용 예시] 궁금한 점을 이어서 물었습니다.', '[개발용 예시] 쓸 곳을 밝히고 요청했습니다.'],
-        conversationFlow: '[개발용 예시] 뜻을 묻는 질문에서 시작해 직접 확인하는 방법으로 나아갔습니다.',
-        interactionMode: 'comprehension',
-        summary: '[개발용 예시] 실제 AI가 쓴 글이 아닙니다. 화면을 확인하려고 넣은 글입니다.',
-        suggestions: ['[개발용 예시] 답을 받기 전에 내 생각을 먼저 한 줄 적어 보세요.'],
+        strength: { ...best, text: '[개발용 예시] AI의 답을 그대로 받지 않고 내 생각과 비교했어요.' },
+        nextStep: '[개발용 예시] 답에 나온 숫자 하나를 골라 교과서에서 찾아보세요. 다르면 어느 쪽을 쓸지 까닭과 함께 적어 보세요.',
         needsCare: false,
         ethicsCheck: { result: 'pass', reason: '' },
     }

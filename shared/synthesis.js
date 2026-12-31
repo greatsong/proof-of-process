@@ -2,74 +2,63 @@
  * 같은 대화를 여러 번 평가한 결과를 하나로 모은다.
  *
  * 평균 대신 가운데값을 쓴다. 한 번 튄 점수에 끌려가지 않기 때문이다.
- * 글은 이어 붙이지 않고 가운데값과 가장 가까운 평가의 것을 고른다.
+ * 점수, 인용, 이유는 반드시 같은 평가의 것을 함께 쓴다. 3점에 2점짜리 설명이 붙지 않게 한다.
  */
-import { calculateGrade } from './grade.js'
-
-export function median(values) {
-    const sorted = [...values].sort((a, b) => a - b)
-    const mid = Math.floor(sorted.length / 2)
-    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
-}
-
 const keyOf = cs => cs.criterionId || cs.name
-const unique = (lists, max) => [...new Set(lists.flat().filter(Boolean))].slice(0, max)
-const majority = values => {
-    const counts = new Map()
-    for (const v of values) counts.set(v, (counts.get(v) || 0) + 1)
-    return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0]
-}
+const SPLIT = 2
 
-/** 항목별 점수와 가중치로 100점 환산 점수를 낸다. 모델이 낸 총점은 쓰지 않는다. */
+/**
+ * 항목별 점수와 가중치로 100점 환산 점수를 낸다. 모델이 낸 총점은 쓰지 않는다.
+ * 점수를 내지 않은 항목이 하나라도 있으면 합계도 내지 않는다(null).
+ */
 export function weightedTotal(criteriaScores, rubric) {
     let sum = 0
     let weights = 0
     for (const criterion of rubric.criteria) {
         const cs = criteriaScores.find(c => c.criterionId === criterion.id)
-        if (!cs) continue
+        if (!cs || cs.score === null) return null
         sum += (cs.score / cs.maxScore) * 100 * criterion.weight
         weights += criterion.weight
     }
-    return weights > 0 ? Math.round(sum / weights) : 0
+    return weights > 0 ? Math.round(sum / weights) : null
 }
 
-export function synthesizeKRunResults(results, rubric = null) {
-    const scores = results.map(r => r.totalScore)
+/** 한 항목에 대한 여러 평가 가운데 하나를 고른다. */
+function pickCriterion(same) {
+    const scored = same.filter(cs => cs.score !== null).sort((a, b) => a.score - b.score)
+    // 절반 넘게 '알 수 없음'이면 알 수 없음으로 둔다.
+    if (scored.length * 2 <= same.length) return { ...same.find(cs => cs.score === null) }
 
-    const criteriaScores = (results[0]?.criteriaScores || []).map(first => {
-        const same = results
-            .map(r => (r.criteriaScores || []).find(cs => keyOf(cs) === keyOf(first)))
-            .filter(Boolean)
-        const score = Math.round(median(same.map(cs => cs.score)))
-        const closest = [...same].sort((a, b) =>
-            Math.abs(a.score - score) - Math.abs(b.score - score)
-            || (b.quotes?.length || 0) - (a.quotes?.length || 0))[0]
-        return {
-            ...closest,
-            score,
-            percentage: Math.round((score / closest.maxScore) * 100),
-            scoreRange: { min: Math.min(...same.map(cs => cs.score)), max: Math.max(...same.map(cs => cs.score)) },
-        }
-    })
+    const scoreRange = { min: scored[0].score, max: scored.at(-1).score }
+    // 가운데 점수를 쓴다. 짝수면 낮은 쪽이다.
+    const at = Math.floor((scored.length - 1) / 2)
+    const agreed = scored.length === 1 || scored.some((cs, i) => i !== at && Math.abs(cs.score - scored[at].score) < SPLIT)
+    // 1, 3, 5점처럼 서로 크게 갈려 뒷받침하는 평가가 없으면 어느 쪽도 고르지 않는다.
+    if (!agreed) return { ...scored[at], score: null, percentage: null, pending: 'split', quotes: [], reason: '', scoreRange }
+    return { ...scored[at], scoreRange }
+}
 
-    const totalScore = rubric ? weightedTotal(criteriaScores, rubric) : Math.round(median(scores))
-    const closestRun = [...results].sort((a, b) =>
-        Math.abs(a.totalScore - totalScore) - Math.abs(b.totalScore - totalScore))[0]
+export function synthesizeKRunResults(results, rubric) {
+    const criteriaScores = results[0].criteriaScores.map(first =>
+        pickCriterion(results.map(r => r.criteriaScores.find(cs => keyOf(cs) === keyOf(first))).filter(Boolean)))
+
+    // 잘한 점과 다음 할 일은 고른 점수와 가장 가까운 평가의 것을 쓴다.
+    const distance = r => r.criteriaScores.reduce((sum, cs, i) => {
+        const score = criteriaScores[i].score
+        return sum + (cs.score === score ? 0 : cs.score === null || score === null ? 1 : Math.abs(cs.score - score))
+    }, 0)
+    const closest = [...results].sort((a, b) => distance(a) - distance(b))[0]
+    const totals = results.map(r => r.totalScore).filter(t => t !== null)
 
     return {
-        ...closestRun,
-        totalScore,
-        grade: calculateGrade(totalScore),
+        ...closest,
+        totalScore: weightedTotal(criteriaScores, rubric),
         criteriaScores,
-        characteristics: unique([closestRun.characteristics || [], ...results.map(r => r.characteristics || [])], 3),
-        suggestions: unique([closestRun.suggestions || [], ...results.map(r => r.suggestions || [])], 4),
-        conversationFlow: results.map(r => r.conversationFlow || '').sort((a, b) => b.length - a.length)[0] || '',
-        interactionMode: majority(results.map(r => r.interactionMode).filter(Boolean)),
+        strength: closest.strength || results.find(r => r.strength)?.strength || null,
         needsCare: results.some(r => r.needsCare),
         evaluationMeta: {
             runs: results.length,
-            scoreRange: { min: Math.min(...scores), max: Math.max(...scores) },
-            variance: Math.max(...scores) - Math.min(...scores),
+            scoreRange: totals.length > 0 ? { min: Math.min(...totals), max: Math.max(...totals) } : null,
         },
     }
 }

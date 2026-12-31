@@ -73,410 +73,195 @@
     width: 100%;
 }
 
-/* Score Summary */
-.score-summary {
-    display: flex;
-    justify-content: center;
-    padding: var(--spacing-8);
-    background: var(--gradient-subtle);
-    border-radius: var(--radius-2xl);
-}
-
-.total-score {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-6);
-}
-
-.grade-circle {
-    width: 100px;
-    height: 100px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+/* 첫 화면 */
+.summary-card {
+    padding: var(--spacing-5) var(--spacing-5);
+    margin-top: var(--spacing-4);
+    border-radius: var(--radius-xl);
     background: var(--bg-primary);
-    border: 4px solid var(--grade-color);
-    border-radius: 50%;
-    box-shadow: 0 0 20px var(--grade-glow-color);
-}
-
-.grade {
-    font-size: var(--font-size-3xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--grade-color);
-}
-
-.score-info {
-    text-align: left;
-}
-
-.score-value {
-    font-size: var(--font-size-4xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--text-primary);
-    line-height: 1;
-}
-
-.score-max {
-    font-size: var(--font-size-xl);
-    font-weight: var(--font-weight-normal);
-    color: var(--text-secondary);
-}
-
-.score-label {
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
-    margin-top: var(--spacing-1);
-}
-
-/* Interaction Badge */
-.interaction-badge {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-3);
-    margin-top: var(--spacing-4);
-    padding: var(--spacing-3) var(--spacing-4);
-    background: var(--bg-secondary);
     border: 1px solid var(--border-primary);
-    border-radius: var(--radius-lg);
 }
 
-.badge-content {
-    display: flex;
-    flex-direction: column;
-}
-
-.badge-label {
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-bold);
-    color: var(--text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.badge-value {
-    font-size: var(--font-size-base);
-    font-weight: var(--font-weight-bold);
-    color: var(--text-primary);
-}
-
-/* K-Run Reliability Badge */
-.reliability-badge {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-2);
-    margin-top: var(--spacing-4);
-    padding: var(--spacing-2) var(--spacing-4);
-    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-    border: 1px solid #fbbf24;
-    border-radius: var(--radius-full);
-    font-size: var(--font-size-sm);
-}
-
-/* Criteria Scores */
-.criteria-scores h3 {
+.summary-card h3 {
+    margin: 0 0 var(--spacing-3);
     font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-semibold);
-    margin-bottom: var(--spacing-4);
+    font-weight: var(--font-weight-bold);
 }
 
-.score-bars {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-4);
-}
-
-.score-bar-item {
-    padding: var(--spacing-3);
-    background: var(--bg-secondary);
-    border-radius: var(--radius-lg);
-}
-
-.score-bar-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: var(--spacing-2);
-}
-
-.score-bar-name {
-    font-weight: var(--font-weight-medium);
-}
-
-.score-bar-value {
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
-}
-
-.score-bar-track {
-    height: 8px;
-    background: var(--border-primary);
-    border-radius: var(--radius-full);
-    overflow: hidden;
-}
-
-.score-bar-fill {
-    height: 100%;
-    background: var(--gradient-primary);
-    border-radius: var(--radius-full);
-    transition: width var(--transition-slow);
-}
-
-/* Score bar fill colors by level */
-.score-bar-fill.level-excellent {
-    background: linear-gradient(90deg, #10b981, #34d399);
-}
-
-.score-bar-fill.level-good {
-    background: var(--gradient-primary);
-}
-
-.score-bar-fill.level-average {
-    background: linear-gradient(90deg, #f59e0b, #fbbf24);
-}
-
-.score-bar-fill.level-poor {
-    background: linear-gradient(90deg, #ef4444, #f87171);
-}
-
-.score-bar-fill.level-low {
-    background: linear-gradient(90deg, #dc2626, #ef4444);
-}
-
-/* Detailed Feedback for each criterion */
-.score-detail {
-    margin-top: var(--spacing-3);
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-2);
-}
-
-.detail-item {
-    padding: var(--spacing-3);
-    border-radius: var(--radius-md);
-    font-size: var(--font-size-sm);
-}
-
-.detail-item .detail-label {
-    display: block;
-    font-weight: var(--font-weight-semibold);
-    margin-bottom: var(--spacing-1);
-}
-
-.detail-item p {
+.summary-card p {
     margin: 0;
     line-height: var(--line-height-relaxed);
 }
 
-.detail-item.evidence {
-    background: var(--color-slate-100);
-    border-left: 3px solid var(--color-slate-400);
+.summary-strength {
+    background: #ebfbee;
+    border-color: #b2f2bb;
 }
 
-.detail-item.strengths {
-    background: var(--color-success-50);
-    border-left: 3px solid var(--color-success-500);
-}
-
-.detail-item.weaknesses {
-    background: var(--color-warning-50);
-    border-left: 3px solid var(--color-warning-500);
-}
-
-.detail-item.improvement {
-    background: var(--color-primary-50);
-    border-left: 3px solid var(--color-primary-500);
-}
-
-.detail-item.next-steps {
-    background: #fef3c7;
-    border-left: 3px solid #f59e0b;
-}
-
-/* Characteristics */
-.characteristics h3 {
+.summary-strength blockquote {
+    margin: 0 0 var(--spacing-3);
     font-size: var(--font-size-lg);
     font-weight: var(--font-weight-semibold);
-    margin-bottom: var(--spacing-4);
+    line-height: 1.6;
 }
 
-.characteristic-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-2);
+.summary-next {
+    background: #fff4e6;
+    border-color: #ffd8a8;
 }
 
-.characteristic-list li {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--spacing-2);
-    padding: var(--spacing-3);
-    background: var(--bg-secondary);
-    border-radius: var(--radius-lg);
+.summary-next p {
+    font-size: var(--font-size-lg);
 }
 
-.characteristic-list li::before {
-    content: '•';
-    color: var(--color-primary-500);
-    font-weight: bold;
+.summary-note,
+.detail-note,
+.check-hint {
+    margin: var(--spacing-3) 0 0;
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+    line-height: var(--line-height-relaxed);
 }
 
-/* Radar Chart Section */
-.radar-chart-section {
+.check-fields {
+    display: grid;
+    gap: var(--spacing-3);
     margin-top: var(--spacing-4);
 }
 
-.radar-chart-section h3 {
-    font-size: var(--font-size-lg);
+.check-fields label > span {
+    display: block;
+    margin-bottom: var(--spacing-1);
     font-weight: var(--font-weight-semibold);
-    margin-bottom: var(--spacing-4);
 }
 
-/* 화면과 PDF에서 크기가 같아야 그래프가 찌그러지지 않는다 */
-.radar-chart-container {
-    width: 260px;
-    height: 260px;
-    margin: 0 auto;
+.check-fields textarea {
+    width: 100%;
+    resize: vertical;
 }
 
-.radar-print {
+.check-print {
     display: none;
 }
 
-body.is-pdf-rendering .radar-print {
+body.is-pdf-rendering .check-fields {
+    display: none;
+}
+
+body.is-pdf-rendering .check-print {
     display: block;
-    width: 260px;
-    height: 260px;
+    margin: var(--spacing-3) 0 0;
 }
 
-/* Radar Chart Insight */
-.radar-insight {
-    text-align: center;
-    font-size: var(--font-size-sm, 0.875rem);
-    color: var(--text-secondary, #52525b);
-    margin-top: var(--spacing-3, 0.75rem);
-    padding: var(--spacing-3, 0.75rem);
-    background: var(--bg-secondary, #fafafa);
-    border-radius: var(--radius-lg, 0.75rem);
-    line-height: 1.5;
+.check-print dt {
+    font-weight: var(--font-weight-semibold);
 }
 
-/* Highlight Sections */
-.highlight-sections {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--spacing-4);
-    margin-top: var(--spacing-4);
+.check-print dd {
+    margin: 0 0 var(--spacing-2);
 }
 
-.highlight-card {
+/* 점수와 근거 */
+.criteria-detail {
+    padding: var(--spacing-4) var(--spacing-5);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-xl);
+    background: var(--bg-primary);
+}
+
+.criteria-detail > summary {
+    min-height: 44px;
     display: flex;
-    gap: var(--spacing-3);
-    padding: var(--spacing-4);
-    border-radius: var(--radius-lg);
-    background: var(--bg-secondary);
-}
-
-.highlight-card.best-point {
-    background: linear-gradient(135deg, rgba(34, 197, 94, 0.1), rgba(34, 197, 94, 0.05));
-    border: 1px solid rgba(34, 197, 94, 0.2);
-}
-
-.highlight-card.growth-point {
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), rgba(245, 158, 11, 0.05));
-    border: 1px solid rgba(245, 158, 11, 0.2);
-}
-
-.highlight-title {
-    font-size: var(--font-size-base);
+    align-items: center;
+    cursor: pointer;
     font-weight: var(--font-weight-bold);
-    color: var(--text-primary);
-    margin: 0 0 var(--spacing-2) 0;
 }
 
-.highlight-text {
+.criteria-detail > summary::after {
+    content: '펼치기';
+    margin-left: auto;
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
-    margin: 0;
-    line-height: var(--line-height-relaxed);
 }
 
-@media (max-width: 600px) {
-    .highlight-sections {
-        grid-template-columns: 1fr;
-    }
+.criteria-detail[open] > summary::after {
+    content: '접기';
 }
 
-/* Qualitative */
-.qualitative h3 {
-    font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-semibold);
-    margin-bottom: var(--spacing-4);
+body.is-pdf-rendering .criteria-detail > summary::after {
+    content: none;
 }
 
-.qualitative-content {
-    line-height: var(--line-height-relaxed);
-    color: var(--text-primary);
-    white-space: pre-wrap;
+body.is-pdf-rendering .criteria-detail {
+    padding: 4px var(--spacing-4);
 }
 
-/* Suggestions */
-.suggestions h3 {
-    font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-semibold);
-    margin-bottom: var(--spacing-4);
+body.is-pdf-rendering .criterion {
+    padding: 10px 0;
 }
 
-.suggestion-list {
+body.is-pdf-rendering .quote-list li {
+    padding: 8px 12px;
+}
+
+.total-line {
+    margin: var(--spacing-3) 0 0;
+}
+
+.total-line strong {
+    font-size: var(--font-size-2xl);
+}
+
+.criteria-list {
     list-style: none;
+    margin: var(--spacing-4) 0 0;
     padding: 0;
-    margin: 0;
+}
+
+.criterion {
+    padding: var(--spacing-4) 0;
+    border-top: 1px solid var(--border-primary);
+}
+
+.criterion > p {
+    margin: var(--spacing-2) 0 0;
+    line-height: var(--line-height-relaxed);
+}
+
+.criterion-head {
     display: flex;
-    flex-direction: column;
-    gap: var(--spacing-2);
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--spacing-1) var(--spacing-3);
 }
 
-.suggestion-list li {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--spacing-2);
-    padding: var(--spacing-3);
-    background: var(--color-primary-50);
-    border-radius: var(--radius-lg);
-    color: var(--color-primary-700);
+.criterion-name,
+.criterion-score {
+    font-weight: var(--font-weight-semibold);
 }
 
-.suggestion-list li::before {
-    content: '💡';
-    flex-shrink: 0;
+.criterion-pending {
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
 }
 
-/* Responsive */
+.criterion-track {
+    height: 8px;
+    margin-top: var(--spacing-2);
+    border-radius: var(--radius-full);
+    background: var(--border-primary);
+    overflow: hidden;
+}
+
+.criterion-track > div {
+    height: 100%;
+    border-radius: inherit;
+    background: #e8590c;
+}
+
 @media (max-width: 768px) {
-    .result-header {
-        flex-direction: column;
+.result-header {
         align-items: flex-start;
-    }
-
-    .total-score {
-        flex-direction: column;
-        text-align: center;
-    }
-
-    .score-info {
-        text-align: center;
-    }
-
-    .grade-circle {
-        width: 80px;
-        height: 80px;
-    }
-
-    .grade {
-        font-size: var(--font-size-2xl);
     }
 }
 
@@ -560,10 +345,6 @@ body.is-pdf-rendering .html2pdf__container .evaluation-result {
     min-width: 190mm;
 }
 
-body.is-pdf-rendering .interaction-badge {
-    width: auto !important;
-}
-
 body.is-pdf-rendering .evaluation-result {
     width: 100% !important;
     max-width: none !important;
@@ -591,58 +372,6 @@ body.is-pdf-rendering .pdf-details-page {
     gap: var(--spacing-3) !important;
 }
 
-/* Condense Score Summary */
-body.is-pdf-rendering .score-summary {
-    padding: 12px 20px !important;
-    margin-bottom: 0 !important;
-    background: #f8fafc !important;
-    border: 2px solid #cbd5e1 !important;
-    border-radius: var(--radius-xl) !important;
-}
-
-body.is-pdf-rendering .grade-circle {
-    width: 70px !important;
-    height: 70px !important;
-    background: white !important;
-    border-width: 4px !important;
-}
-
-body.is-pdf-rendering .grade {
-    font-size: 24px !important;
-}
-
-body.is-pdf-rendering .score-value {
-    font-size: 28px !important;
-}
-
-body.is-pdf-rendering .score-max {
-    font-size: 16px !important;
-}
-
-body.is-pdf-rendering .score-label {
-    font-size: 11px !important;
-}
-
-/* Compact Characteristics */
-body.is-pdf-rendering .characteristics {
-    padding: 10px 15px !important;
-}
-
-body.is-pdf-rendering .characteristics h3 {
-    font-size: 13px !important;
-    margin-bottom: 6px !important;
-}
-
-body.is-pdf-rendering .characteristic-list {
-    gap: 4px !important;
-}
-
-body.is-pdf-rendering .characteristic-list li {
-    padding: 6px 10px !important;
-    font-size: 11px !important;
-    line-height: 1.3 !important;
-}
-
 /* UI Elements to Hide */
 body.is-pdf-rendering .result-header,
 body.is-pdf-rendering .result-actions,
@@ -651,44 +380,6 @@ body.is-pdf-rendering .btn,
 body.is-pdf-rendering .header,
 body.is-pdf-rendering .footer {
     display: none !important;
-}
-
-/* Detailed Evaluation Sections */
-body.is-pdf-rendering .criteria-scores,
-body.is-pdf-rendering .qualitative,
-body.is-pdf-rendering .suggestions {
-    padding: 0 !important;
-    margin: 0 !important;
-    border: none !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-}
-
-/* CRITICAL: Allow cards to break across pages to avoid huge gaps */
-body.is-pdf-rendering .score-bar-item {
-    break-inside: auto !important;
-    /* ALLOW BREAKING */
-    page-break-inside: auto !important;
-    margin-bottom: var(--spacing-6) !important;
-    padding-bottom: var(--spacing-4) !important;
-    border-bottom: 1px solid #e2e8f0 !important;
-    position: relative !important;
-}
-
-/* Protect the header of the item from being separated from its bar */
-body.is-pdf-rendering .score-bar-header {
-    break-after: avoid !important;
-    page-break-after: avoid !important;
-}
-
-/* Keep internal blocks together if they are small */
-body.is-pdf-rendering .detail-item,
-body.is-pdf-rendering .characteristic-list li,
-body.is-pdf-rendering .suggestion-list li {
-    break-inside: avoid !important;
-    /* Sub-items stay together */
-    page-break-inside: avoid !important;
-    margin-bottom: var(--spacing-2) !important;
 }
 
 /* Header Protection */
@@ -717,73 +408,11 @@ body.is-pdf-rendering * {
 }
 
 body.is-pdf-rendering p,
-body.is-pdf-rendering .qualitative-content,
-body.is-pdf-rendering .info-value,
-body.is-pdf-rendering .detail-item p {
+body.is-pdf-rendering .info-value {
     white-space: pre-wrap !important;
     word-break: normal !important;
     overflow-wrap: anywhere !important;
     line-height: var(--line-height-relaxed) !important;
-}
-
-body.is-pdf-rendering .score-detail {
-    width: 100% !important;
-    max-width: 100% !important;
-    padding-left: var(--spacing-2) !important;
-    margin-top: var(--spacing-4) !important;
-}
-
-/* PDF: Radar Chart - COMPACT */
-body.is-pdf-rendering .radar-chart-section {
-    margin-top: 6px !important;
-    padding: 8px !important;
-}
-
-body.is-pdf-rendering .radar-chart-section h3 {
-    font-size: 13px !important;
-    margin-bottom: 4px !important;
-}
-
-body.is-pdf-rendering .radar-insight {
-    font-size: 10px !important;
-    padding: 6px !important;
-    margin-top: 4px !important;
-}
-
-/* PDF: Highlight Sections - COMPACT */
-body.is-pdf-rendering .highlight-sections {
-    display: flex !important;
-    gap: 10px !important;
-    margin-top: 6px !important;
-}
-
-body.is-pdf-rendering .highlight-card {
-    flex: 1 !important;
-    padding: 8px 10px !important;
-    border-radius: var(--radius-md) !important;
-}
-
-body.is-pdf-rendering .highlight-card.best-point {
-    background: #ecfdf5 !important;
-    border: 1px solid #a7f3d0 !important;
-}
-
-body.is-pdf-rendering .highlight-card.growth-point {
-    background: #fffbeb !important;
-    border: 1px solid #fcd34d !important;
-}
-
-body.is-pdf-rendering .highlight-title {
-    font-size: 11px !important;
-    color: #1e293b !important;
-    margin-bottom: 3px !important;
-}
-
-body.is-pdf-rendering .highlight-text {
-    font-size: 10px !important;
-    color: #475569 !important;
-    -webkit-line-clamp: 2 !important;
-    line-clamp: 2 !important;
 }
 
 /* Growth Chart */
@@ -930,28 +559,6 @@ body.is-pdf-rendering .growth-insight {
     color: var(--text-primary, #18181b);
 }
 
-/* ===== Conversation Flow ===== */
-.conversation-flow {
-    background: linear-gradient(135deg, rgba(255, 138, 61, 0.05), rgba(139, 92, 246, 0.05));
-    border: 1px solid rgba(255, 138, 61, 0.2);
-}
-
-.conversation-flow h3 {
-    font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-semibold);
-    margin-bottom: var(--spacing-3);
-}
-
-.flow-content {
-    line-height: var(--line-height-relaxed);
-    color: var(--text-primary);
-    white-space: pre-wrap;
-    padding: var(--spacing-3);
-    background: var(--bg-secondary);
-    border-radius: var(--radius-lg);
-    font-size: var(--font-size-sm);
-}
-
 /* ===== 근거와 안내 ===== */
 .ai-disclosure {
     padding: var(--spacing-3) var(--spacing-4);
@@ -986,31 +593,6 @@ body.is-pdf-rendering .growth-insight {
     color: var(--text-secondary);
 }
 
-.quote-summary,
-.quote-none,
-.badge-hint {
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
-}
-
-.quote-summary,
-.quote-none {
-    margin-bottom: var(--spacing-3);
-}
-
-.quote-missing,
-.ethics-note {
-    padding: var(--spacing-3) var(--spacing-4);
-    border-radius: var(--radius-lg);
-    background: var(--color-warning-50);
-    color: var(--color-warning-700);
-    font-size: var(--font-size-sm);
-}
-
-.quote-missing {
-    margin-bottom: var(--spacing-3);
-}
-
 .safety-notes {
     padding-left: var(--spacing-5);
     font-size: var(--font-size-sm);
@@ -1031,51 +613,15 @@ body.is-pdf-rendering .growth-insight {
     margin-bottom: 0;
 }
 
-.score-summary {
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--spacing-4) var(--spacing-8);
-}
-
-.score-summary > * {
-    margin: 0;
-}
-
-.score-value {
-    white-space: nowrap;
-}
-
-.highlight-card {
-    display: block;
-}
-
-.highlight-card h4 {
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-medium);
-    color: var(--text-secondary);
-    margin-bottom: var(--spacing-1);
-}
-
 @media (max-width: 768px) {
-    .result-header {
+.result-header {
         flex-direction: row;
         align-items: center;
-    }
-
-    .score-summary {
-        padding: var(--spacing-5);
-    }
-
-    .total-score {
-        flex-direction: row;
-        gap: var(--spacing-4);
-    }
-
-    .interaction-badge {
-        width: 100%;
     }
 }
 
 /* PDF로 만들 때도 따옴표가 나오게 글자로 적는다 */
-.quote-list q::before { content: '“'; }
-.quote-list q::after { content: '”'; }
+.evaluation-result q::before { content: '“'; }
+
+.evaluation-result q::after { content: '”'; }
+

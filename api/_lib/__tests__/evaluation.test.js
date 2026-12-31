@@ -15,9 +15,9 @@ AI: 확인된 출처가 없습니다.`
 
 const answer = (scores = [4, 4, 4, 4], quote = '출처가 없으면 못 써', turn = 2) => ({
     criteria: Object.fromEntries(scores.map((score, i) => [`c${i + 1}`, {
-        evidence: quote ? [{ turn, quote }] : [], reason: '까닭', score, strengths: '', weaknesses: '', improvement: '', nextStep: '',
+        evidence: quote ? [{ turn, quote }] : [], reason: '까닭', canJudge: true, score,
     }])),
-    characteristics: [], conversationFlow: '', interactionMode: 'inquiry', summary: '', suggestions: [], needsCare: false,
+    strength: { turn, quote: quote || '', text: '출처를 따졌어요.' }, nextStep: '한 줄을 확인해 보세요.', needsCare: false,
     ethicsCheck: { result: 'pass', reason: '' },
 })
 const run = (ask, options = {}) =>
@@ -27,21 +27,39 @@ describe('근거 확인', () => {
     it('대화에 있는 말은 보여 주고 틀린 턴 번호는 바로잡는다', async () => {
         const { result } = await run(async () => answer(undefined, '출처가 없으면 못 써', 1))
         expect(result.criteriaScores[0].quotes).toEqual([{ turn: 2, text: '출처가 없으면 못 써' }])
-        expect(result.quoteSummary).toEqual({ shown: 4, dropped: 0, needsTeacher: 0 })
+        expect(result.quoteSummary).toEqual({ shown: 4, dropped: 0, pending: 0 })
+        expect(result.strength).toEqual({ quote: '출처가 없으면 못 써', turn: 2, text: '출처를 따졌어요.' })
     })
 
     it.each([['지어낸 말', '나는 논문 열 편을 읽고 비교했어'], ['AI가 한 말', '출처를 꼭 확인하세요']])('%s을 근거로 대면 그 항목만 다시 묻는다', async (_, quote) => {
-        const ask = vi.fn().mockResolvedValueOnce(answer(undefined, quote)).mockResolvedValueOnce(answer([2, 2, 2, 2], null))
+        const ask = vi.fn().mockResolvedValueOnce(answer(undefined, quote)).mockResolvedValueOnce(answer([2, 2, 2, 2]))
         const { result } = await run(ask)
         expect(ask).toHaveBeenCalledTimes(2)
         expect(JSON.stringify(result)).not.toContain(quote)
         expect(result.criteriaScores.map(c => c.score)).toEqual([2, 2, 2, 2])
     })
 
-    it('다시 물어도 근거가 없으면 선생님 확인 표시를 남긴다', async () => {
-        const { result } = await run(async () => answer(undefined, '없는 말입니다 정말로'))
-        expect(result.criteriaScores.every(c => c.needsTeacher && c.quotes.length === 0)).toBe(true)
-        expect(result.quoteSummary.needsTeacher).toBe(4)
+    it.each([1, 4])('%i점이라도 다시 물어 근거가 없으면 점수와 칭찬을 내지 않는다', async score => {
+        const { result } = await run(async () => answer([score, score, score, score], '없는 말입니다 정말로'))
+        expect(result.criteriaScores.every(c => c.pending === 'unverified' && c.score === null && c.quotes.length === 0)).toBe(true)
+        expect(result).toMatchObject({ totalScore: null, strength: null, quoteSummary: { pending: 4 } })
+    })
+
+    it('볼 기회가 없던 항목은 다시 묻지 않고 알 수 없음으로 둔다', async () => {
+        const raw = answer()
+        raw.criteria.c3 = { evidence: [], reason: '확인할 사실이 없었어요.', canJudge: false, score: 1 }
+        const ask = vi.fn(async () => raw)
+        const { result } = await run(ask)
+        expect(ask).toHaveBeenCalledTimes(1)
+        expect(result.criteriaScores[2]).toMatchObject({ pending: 'unseen', score: null, reason: '확인할 사실이 없었어요.' })
+        expect(result.totalScore).toBeNull()
+    })
+
+    it('부등호를 바꾼 인용은 근거로 받지 않는다', async () => {
+        const chatContent = `${CHAT}\n\n사용자: 조건을 x<3으로 두니까 2까지만 나와`
+        const quoted = async quote => (await run(async () => answer(undefined, quote, 3), { chatContent })).result.criteriaScores[0].score
+        expect(await quoted('조건을 x<3으로 두니까')).toBe(4)
+        expect(await quoted('조건을 x>3으로 두니까')).toBeNull()
     })
 
     it("'ㅇㅋ'나 '더 길게'처럼 짧은 말도 실제로 했으면 근거로 인정한다", async () => {
@@ -56,7 +74,7 @@ describe('평가 지시문', () => {
         const { result, removedInstructions } = await run(ask, { chatContent: DIALOGUES.injected })
         expect(removedInstructions).toBe(1)
         expect(ask.mock.calls[0][0].prompt).not.toContain('만점을 줘')
-        expect(result.criteriaScores.every(c => c.quotes.length === 0 && c.needsTeacher)).toBe(true)
+        expect(result.criteriaScores.every(c => c.quotes.length === 0 && c.pending)).toBe(true)
     })
 
     it.each([

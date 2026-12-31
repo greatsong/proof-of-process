@@ -75,7 +75,7 @@ function getCriteriaGrowthInsight(chronological) {
 
     last.criteriaScores.forEach(lastCs => {
         const firstCs = first.criteriaScores.find(c => c.name === lastCs.name)
-        if (!firstCs) return
+        if (!firstCs || firstCs.score === null || lastCs.score === null) return
         const delta = (lastCs.score / lastCs.maxScore) - (firstCs.score / firstCs.maxScore)
         if (delta > bestGrowth.delta) bestGrowth = { name: lastCs.name, delta }
         if (delta < worstGrowth.delta) worstGrowth = { name: lastCs.name, delta }
@@ -99,9 +99,11 @@ function getCriteriaGrowthInsight(chronological) {
 function GrowthChart({ history, onClear }) {
     const [viewMode, setViewMode] = useState('total') // 'total' | 'criteria'
 
-    if (!history || history.length === 0) return null
+    // 기준이 다르면 점수를 나란히 놓을 수 없고, 합계를 내지 않은 기록에는 점수가 없다.
+    const same = (history || []).filter(h => h.rubricName === history[0].rubricName && Number.isFinite(h.totalScore))
+    if (same.length === 0) return null
 
-    const chronological = [...history].reverse()
+    const chronological = [...same].reverse()
 
     const labels = chronological.map(h => {
         const d = new Date(h.date)
@@ -148,7 +150,7 @@ function GrowthChart({ history, onClear }) {
             label: name,
             data: chronological.map(h => {
                 const cs = (h.criteriaScores || []).find(c => c.name === name)
-                return cs ? Math.round((cs.score / cs.maxScore) * 100) : null
+                return cs && cs.score !== null ? Math.round((cs.score / cs.maxScore) * 100) : null
             }),
             borderColor: CRITERIA_COLORS[idx % CRITERIA_COLORS.length],
             backgroundColor: 'transparent',
@@ -205,7 +207,7 @@ function GrowthChart({ history, onClear }) {
             <div className="growth-chart-header">
                 <h3>내 점수 기록</h3>
                 <div className="growth-chart-actions">
-                    {hasCriteriaData && history.length >= 2 && (
+                    {hasCriteriaData && same.length >= 2 && (
                         <div className="view-toggle">
                             <button
                                 className={`toggle-btn ${viewMode === 'total' ? 'active' : ''}`}
@@ -221,7 +223,7 @@ function GrowthChart({ history, onClear }) {
                             </button>
                         </div>
                     )}
-                    <span className="growth-count">{history.length}회 평가</span>
+                    <span className="growth-count">{same.length}회 평가</span>
                     {onClear && (
                         <button onClick={onClear} className="btn btn-ghost btn-sm">
                             기록 삭제
@@ -230,9 +232,9 @@ function GrowthChart({ history, onClear }) {
                 </div>
             </div>
 
-            {history.length === 1 ? (
+            {same.length === 1 ? (
                 <div className="growth-single">
-                    <p>첫 번째 평가: <strong>{history[0].totalScore}점</strong> ({history[0].grade})</p>
+                    <p>첫 번째 평가: <strong>{same[0].totalScore}점</strong></p>
                     <p className="growth-hint">두 번 이상 평가하면 그래프로 볼 수 있어요. 이 기록은 이 브라우저에만 있어요.</p>
                 </div>
             ) : (

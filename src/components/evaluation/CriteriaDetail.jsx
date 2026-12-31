@@ -1,100 +1,60 @@
-/** 항목별 점수, 대화에서 찾은 근거, 다음에 해 볼 것 */
+/** 접어 두는 부분: 참고 점수와 항목별 근거 */
 
-function levelClass(percentage) {
-    if (percentage >= 90) return 'level-excellent'
-    if (percentage >= 70) return 'level-good'
-    if (percentage >= 50) return 'level-average'
-    if (percentage >= 30) return 'level-poor'
-    return 'level-low'
+const PENDING_TEXT = {
+    unseen: '',
+    unverified: '내 말에서 근거를 찾지 못해 점수를 내지 않았어요. 선생님과 함께 확인해 주세요.',
+    split: '여러 번 평가한 점수가 크게 달라 점수를 내지 않았어요. 선생님과 함께 확인해 주세요.',
 }
 
-const DETAILS = [
-    ['evidence', 'evidence', '이 점수를 준 까닭'],
-    ['strengths', 'strengths', '잘한 점'],
-    ['weaknesses', 'weaknesses', '아쉬운 점'],
-    ['improvement', 'improvement', '이렇게 물어볼 수 있어요'],
-    ['nextSteps', 'next-steps', '다음에 해 볼 것'],
-]
-
-function Quotes({ cs }) {
-    if (cs.quotes.length === 0) {
-        return cs.needsTeacher
-            ? <p className="quote-missing">대화에서 근거를 찾지 못했어요. 이 점수는 선생님 확인이 필요해요.</p>
-            : <p className="quote-none">이 항목을 보여 주는 말을 대화에서 찾지 못했어요.</p>
-    }
+function Criterion({ cs }) {
     return (
-        <ul className="quote-list" aria-label="내가 한 말에서 찾은 근거">
-            {cs.quotes.map(({ turn, text }) => (
-                <li key={`${turn}-${text}`}>
-                    <q>{text}</q>
-                    {turn > 0 && <span className="quote-turn">내 {turn}번째 말</span>}
-                </li>
-            ))}
-        </ul>
+        <li className="criterion">
+            <div className="criterion-head">
+                <span className="criterion-name">{cs.name}</span>
+                <span className={cs.pending ? 'criterion-pending' : 'criterion-score'}>
+                    {cs.pending ? '이 대화로는 알 수 없음' : `${cs.score} / ${cs.maxScore}`}
+                </span>
+            </div>
+            {!cs.pending && (
+                <div className="criterion-track" aria-hidden="true"><div style={{ width: `${cs.percentage}%` }} /></div>
+            )}
+            {cs.quotes.length > 0 && (
+                <ul className="quote-list" aria-label="내가 한 말에서 찾은 근거">
+                    {cs.quotes.map(({ turn, text }) => (
+                        <li key={`${turn}-${text}`}>
+                            <q>{text}</q>
+                            {turn > 0 && <span className="quote-turn">내 {turn}번째 말</span>}
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <p>{PENDING_TEXT[cs.pending] || cs.reason}</p>
+        </li>
     )
 }
 
 function CriteriaDetail({ result }) {
-    const { criteriaScores, qualitativeEvaluation, suggestions, conversationFlow, quoteSummary } = result
+    const { totalScore, criteriaScores, quoteSummary, evaluationMeta } = result
+    const pending = criteriaScores.filter(cs => cs.pending).length
     return (
-        <>
-            <div className="criteria-scores card">
-                <h3>항목별 근거</h3>
-                {quoteSummary && (
-                    <p className="quote-summary">
-                        근거로 든 말 {quoteSummary.shown}개는 모두 대화에 실제로 있는지 확인했어요.
-                        {quoteSummary.dropped > 0 && ` 대화에서 그대로 찾지 못한 인용 ${quoteSummary.dropped}개는 뺐어요.`}
-                    </p>
-                )}
-                <div className="score-bars">
-                    {criteriaScores.map(cs => (
-                        <div key={cs.criterionId} className="score-bar-item">
-                            <div className="score-head">
-                                <div className="score-bar-header">
-                                    <span className="score-bar-name">{cs.name}</span>
-                                    <span className="score-bar-value">{cs.score} / {cs.maxScore}</span>
-                                </div>
-                                <div className="score-bar-track">
-                                    <div className={`score-bar-fill ${levelClass(cs.percentage)}`} style={{ width: `${cs.percentage}%` }} />
-                                </div>
-                                <Quotes cs={cs} />
-                            </div>
-                            <div className="score-detail">
-                                {DETAILS.filter(([key]) => cs[key]).map(([key, className, label]) => (
-                                    <div key={key} className={`detail-item ${className}`}>
-                                        <span className="detail-label">{label}</span>
-                                        <p>{cs[key]}</p>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-
-            {suggestions.length > 0 && (
-                <div className="suggestions card">
-                    <h3>다음 대화에서 해 볼 것</h3>
-                    <ul className="suggestion-list">
-                        {suggestions.map((text, i) => <li key={i}>{text}</li>)}
-                    </ul>
-                </div>
+        <details className="criteria-detail">
+            <summary>점수와 근거 보기</summary>
+            <p className="total-line">
+                {totalScore === null
+                    ? `알 수 없는 항목이 ${pending}개 있어 합계를 내지 않았어요. 점수가 낮다는 뜻이 아니에요.`
+                    : <>참고 점수 <strong>{totalScore}</strong> / 100</>}
+            </p>
+            {evaluationMeta?.runs > 1 && <p className="detail-note">{evaluationMeta.runs}번 평가해 가운데 점수를 썼어요.</p>}
+            <ul className="criteria-list">
+                {criteriaScores.map(cs => <Criterion key={cs.criterionId} cs={cs} />)}
+            </ul>
+            {quoteSummary?.shown > 0 && (
+                <p className="detail-note">
+                    근거로 든 말 {quoteSummary.shown}개는 모두 대화에 실제로 있는지 확인했어요.
+                    {quoteSummary.dropped > 0 && ` 그대로 찾지 못한 인용 ${quoteSummary.dropped}개는 뺐어요.`}
+                </p>
             )}
-
-            {qualitativeEvaluation && (
-                <div className="qualitative card">
-                    <h3>전체 의견</h3>
-                    <div className="qualitative-content">{qualitativeEvaluation}</div>
-                </div>
-            )}
-
-            {conversationFlow && (
-                <div className="conversation-flow card">
-                    <h3>대화가 흘러간 모습</h3>
-                    <div className="flow-content">{conversationFlow}</div>
-                </div>
-            )}
-        </>
+        </details>
     )
 }
 

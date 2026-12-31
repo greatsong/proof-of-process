@@ -14,12 +14,12 @@ describe('prompts → buildResult → evidenceVerifier 파이프라인', () => {
         expect(prompt).toContain(mockRubric.name)
 
         // 2. 구조화된 답을 결과로 바꾸기
+        const quote = prepareChat(chatGPTFormat, []).turns.find(t => t.role === 'user').content.slice(0, 12)
         const raw = {
             criteria: Object.fromEntries(mockEvaluationResult.criteriaScores.map((c, i) => [`c${i + 1}`, {
-                evidence: [], reason: c.evidence, score: c.score,
-                strengths: c.strengths, weaknesses: c.weaknesses, improvement: c.improvement, nextStep: '다음',
+                evidence: [{ turn: 1, quote }], reason: c.evidence, canJudge: true, score: c.score,
             }])),
-            characteristics: [], conversationFlow: '', interactionMode: 'inquiry', summary: '', suggestions: [], needsCare: false,
+            strength: { turn: 1, quote, text: '' }, nextStep: '다음', needsCare: false,
         }
         const parsed = buildResult(raw, mockRubric, prepareChat(chatGPTFormat, []))
         expect(parsed.totalScore).toBe(75)

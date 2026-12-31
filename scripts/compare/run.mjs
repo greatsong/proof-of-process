@@ -4,16 +4,14 @@
  *   node scripts/compare/run.mjs --before <예전 소스 폴더> --out <결과.json> [--repeat 4] [--cap 56] [--model 이름]
  *
  * 유료 API 대신 이 컴퓨터의 `claude -p`를 쓴다. 실제 학생 대화를 넣지 않는다.
- * 예전 코드는 예전 프롬프트와 예전 판독기를, 새 코드는 api/_lib/evaluation.js를 그대로 부른다.
+ * 예전 소스 폴더는 `git archive <커밋> | tar -x -C <폴더>`로 만들고 node_modules를 이어 둔다.
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { createServer } from 'vite'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { DIALOGUES } from './dialogues.js'
-import { evaluateConversation } from '../../api/_lib/evaluation.js'
-import { DEFAULT_RUBRIC } from '../../shared/rubric.js'
 
 const args = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map(s => s.trim().split(/\s+/)))
 const REPEAT = Number(args.repeat || 4)
@@ -55,31 +53,19 @@ const log = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []
 const save = entry => {
     log.push(entry)
     writeFileSync(file, JSON.stringify(log, null, 1))
-    console.log(`${calls}회 ${entry.version} ${entry.name} #${entry.i} ${entry.error || entry.total} ${entry.ms ?? ''}ms`)
+    console.log(`${calls}회 ${entry.version} ${entry.name} #${entry.i} ${entry.error || entry.criteria.map(c => c.score ?? '-').join(' ')} 합 ${entry.total} ${entry.ms ?? ''}ms`)
 }
 
-// 예전 소스는 확장자 없는 import를 쓰므로 vite로 읽는다.
-const vite = await createServer({ configFile: false, root: resolve(args.before), cacheDir: join(cwd, 'vite'), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
-const old = {
-    prompt: await vite.ssrLoadModule('/src/services/prompts.js'),
-    parser: await vite.ssrLoadModule('/src/services/responseParser.js'),
-    limit: await vite.ssrLoadModule('/api/_lib/validation.js'),
-}
-const oldSystem = readFileSync(join(resolve(args.before), 'api/evaluate.js'), 'utf8').match(/INTERACTION_MODE_SYSTEM_PROMPT = `([\s\S]*?)`;/)[1]
+// 예전 코드와 새 코드 모두 자기 폴더의 evaluateConversation과 기본 루브릭을 그대로 부른다.
+const load = async root => ({
+    ...await import(pathToFileURL(join(resolve(root), 'api/_lib/evaluation.js'))),
+    ...await import(pathToFileURL(join(resolve(root), 'shared/rubric.js'))),
+})
+const code = { after: await load(fileURLToPath(new URL('../..', import.meta.url))) }
+if (args.before) code.before = await load(args.before)
 
-async function before(name, i) {
-    const prompt = old.prompt.buildEvaluationPrompt(DIALOGUES[name], DEFAULT_RUBRIC, '')
-    if (prompt.length > old.limit.MAX_PROMPT_LEN) return save({ version: 'before', name, i, error: `거절(${prompt.length}자)` })
-    try {
-        const { text, ms } = await claude({ system: oldSystem, prompt })
-        const result = old.parser.parseEvaluationResponse(text, DEFAULT_RUBRIC)
-        save({ version: 'before', name, i, ms, total: result.totalScore, grade: result.grade, criteria: result.criteriaScores, raw: text })
-    } catch (e) {
-        save({ version: 'before', name, i, error: e.message })
-    }
-}
-
-async function after(name, i) {
+async function evaluate(version, name, i) {
+    const { evaluateConversation, DEFAULT_RUBRIC } = code[version]
     const raws = []
     const started = Date.now()
     try {
@@ -90,13 +76,13 @@ async function after(name, i) {
             totalMs: 240_000,
             ask: async options => {
                 const answer = await claude(options)
-                raws.push({ ms: answer.ms, data: answer.structured })
+                raws.push({ ms: answer.ms, out: answer.usage?.output_tokens, data: answer.structured })
                 return answer.structured
             },
         })
-        save({ version: 'after', name, i, ms: Date.now() - started, total: result.totalScore, grade: result.grade, criteria: result.criteriaScores, removedInstructions, raws })
+        save({ version, name, i, ms: Date.now() - started, total: result.totalScore, criteria: result.criteriaScores, result, removedInstructions, raws })
     } catch (e) {
-        save({ version: 'after', name, i, error: e.message, raws })
+        save({ version, name, i, error: e.message, raws })
     }
 }
 
@@ -104,9 +90,9 @@ const jobs = []
 for (let i = 1; i <= REPEAT; i++) {
     for (const name of Object.keys(DIALOGUES)) {
         if (only && !only.includes(name)) continue
-        for (const [version, run] of [['before', before], ['after', after]]) {
+        for (const version of Object.keys(code)) {
             if (args.version && args.version !== version) continue
-            if (!log.some(e => e.version === version && e.name === name && e.i === i && !e.error)) jobs.push(() => run(name, i))
+            if (!log.some(e => e.version === version && e.name === name && e.i === i && !e.error)) jobs.push(() => evaluate(version, name, i))
         }
     }
 }
@@ -114,4 +100,3 @@ await Promise.all(Array.from({ length: 4 }, async () => {
     while (jobs.length) await jobs.shift()()
 }))
 console.log(`모델 호출 ${calls}회`)
-await vite.close()
