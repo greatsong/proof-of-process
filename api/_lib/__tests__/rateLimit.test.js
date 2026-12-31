@@ -66,12 +66,12 @@ describe('checkRateLimit', () => {
         expect(kv.expire).toHaveBeenCalledWith(expect.any(String), 120)
     })
 
-    it('KV 에러 시 fail-open (allowed:true) — 정상 사용자가 막히면 안 됨', async () => {
+    it('KV 에러 시 막는다 (횟수를 셀 수 없으면 PIN 추측과 비용을 막을 수 없음)', async () => {
         const { kv } = await import('@vercel/kv')
         kv.incr.mockRejectedValueOnce(new Error('KV unavailable'))
 
         const r = await checkRateLimit('user:err', 5, 60)
-        expect(r.allowed).toBe(true)
+        expect(r.allowed).toBe(false)
         expect(r.degraded).toBe(true)
     })
 })

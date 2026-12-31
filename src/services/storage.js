@@ -1,108 +1,73 @@
 /**
- * LocalStorage 유틸리티
- * 모든 데이터는 클라이언트에만 저장되며 서버로 전송되지 않습니다.
+ * 브라우저 저장 유틸리티
+ *
+ * localStorage   : 점수 기록, 고른 루브릭
+ * sessionStorage : 당곡 AI에서 가져온 대화(가린 것), PIN 확인 토큰. 탭을 닫으면 사라진다.
  */
 
-const STORAGE_PREFIX = 'ai-chat-eval-'
+export const STORAGE_PREFIX = 'ai-chat-eval-'
 
-/**
- * LocalStorage에서 데이터 로드
- */
-export function loadFromStorage(key) {
-    try {
-        const item = localStorage.getItem(STORAGE_PREFIX + key)
-        if (item === null) return null
-        return JSON.parse(item)
-    } catch (error) {
-        console.error(`Error loading ${key} from storage:`, error)
-        return null
-    }
-}
+// 예전 판이 API 키, 토큰, 비밀번호 해시를 넣어 두던 칸
+const RETIRED_KEYS = ['apiSettings', 'adminPassword']
 
-/**
- * LocalStorage에 데이터 저장
- */
-export function saveToStorage(key, data) {
-    try {
-        localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(data))
-        return true
-    } catch (error) {
-        console.error(`Error saving ${key} to storage:`, error)
-        return false
-    }
-}
-
-/**
- * LocalStorage에서 데이터 삭제
- */
-export function removeFromStorage(key) {
-    try {
-        localStorage.removeItem(STORAGE_PREFIX + key)
-        return true
-    } catch (error) {
-        console.error(`Error removing ${key} from storage:`, error)
-        return false
-    }
-}
-
-/**
- * 모든 앱 데이터 초기화
- */
-export function clearAllStorage() {
-    try {
-        const keys = Object.keys(localStorage)
-        keys.forEach(key => {
-            if (key.startsWith(STORAGE_PREFIX)) {
-                localStorage.removeItem(key)
+function makeStore(area) {
+    return {
+        load(key) {
+            try {
+                const item = area().getItem(STORAGE_PREFIX + key)
+                return item === null ? null : JSON.parse(item)
+            } catch {
+                console.error(`저장된 값을 읽지 못함: ${key}`)
+                return null
             }
-        })
-        return true
-    } catch (error) {
-        console.error('Error clearing storage:', error)
-        return false
+        },
+        save(key, data) {
+            try {
+                area().setItem(STORAGE_PREFIX + key, JSON.stringify(data))
+                return true
+            } catch {
+                console.error(`저장하지 못함: ${key}`)
+                return false
+            }
+        },
+        remove(key) {
+            try {
+                area().removeItem(STORAGE_PREFIX + key)
+                return true
+            } catch {
+                return false
+            }
+        },
     }
 }
 
-/**
- * API 키 안전한 저장 (간단한 인코딩)
- * 주의: 이것은 보안용이 아니라 단순히 평문 노출 방지용입니다.
- */
-export function encodeApiKey(apiKey) {
-    if (!apiKey) return ''
-    return btoa(apiKey)
-}
+const local = makeStore(() => localStorage)
+export const session = makeStore(() => sessionStorage)
 
-export function decodeApiKey(encoded) {
-    if (!encoded) return ''
-    try {
-        return atob(encoded)
-    } catch {
-        return encoded
+export const loadFromStorage = local.load
+export const saveToStorage = local.save
+export const removeFromStorage = local.remove
+
+function clearArea(area) {
+    for (const key of Object.keys(area)) {
+        if (key.startsWith(STORAGE_PREFIX)) area.removeItem(key)
     }
 }
 
-/**
- * SHA-256 비밀번호 해싱 (Web Crypto API)
- */
-export async function hashPassword(password) {
-    const encoder = new TextEncoder()
-    const data = encoder.encode(password)
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data)
-    const hashArray = Array.from(new Uint8Array(hashBuffer))
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
+/** 이 앱이 브라우저에 남긴 것을 두 저장소에서 모두 지운다. */
+export function clearAllStorage() {
+    let ok = true
+    for (const area of [() => localStorage, () => sessionStorage]) {
+        try {
+            clearArea(area())
+        } catch {
+            ok = false
+        }
+    }
+    return ok
 }
 
-/**
- * 해시된 비밀번호 검증
- */
-export async function verifyPassword(password, storedHash) {
-    const hash = await hashPassword(password)
-    return hash === storedHash
-}
-
-/**
- * 저장된 값이 SHA-256 해시인지 확인 (64자 hex)
- */
-export function isHashed(value) {
-    return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
+/** 예전 판이 남긴 키와 토큰을 앱이 열릴 때 지운다. */
+export function removeRetiredKeys() {
+    RETIRED_KEYS.forEach(removeFromStorage)
 }

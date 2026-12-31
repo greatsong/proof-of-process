@@ -1,42 +1,27 @@
-/* Rubric Selector */
 .rubric-selector {
     max-width: 800px;
-    margin: 0 auto var(--spacing-6);
-}
-
-.selector-label {
-    display: block;
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-medium);
-    color: var(--text-secondary);
-    margin-bottom: var(--spacing-3);
-    text-align: center;
+    margin: 0 auto var(--spacing-5);
 }
 
 .rubric-options {
     display: flex;
-    gap: var(--spacing-3);
-    overflow-x: auto;
-    padding: var(--spacing-2);
-    margin: 0 calc(var(--spacing-2) * -1);
-    scrollbar-width: thin;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+    margin-bottom: var(--spacing-3);
 }
 
 .rubric-option {
-    flex: 0 0 auto;
-    min-width: 200px;
-    padding: var(--spacing-4);
+    display: flex;
+    align-items: baseline;
+    gap: var(--spacing-2);
+    min-height: 44px;
+    padding: var(--spacing-2) var(--spacing-4);
+    font: inherit;
+    color: var(--text-primary);
     background: var(--bg-primary);
     border: 2px solid var(--border-primary);
-    border-radius: var(--radius-xl);
-    text-align: left;
+    border-radius: var(--radius-lg);
     cursor: pointer;
-    transition: all var(--transition-fast);
-}
-
-.rubric-option:hover {
-    border-color: var(--border-secondary);
-    box-shadow: var(--shadow-md);
 }
 
 .rubric-option.selected {
@@ -44,36 +29,27 @@
     background: var(--color-primary-50);
 }
 
-@media (prefers-color-scheme: dark) {
-    .rubric-option.selected {
-        background: rgba(99, 102, 241, 0.1);
-    }
-}
-
-.rubric-option-header {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-2);
-    margin-bottom: var(--spacing-2);
-}
-
-.rubric-option-icon {
-    color: var(--text-tertiary);
-    font-size: var(--font-size-sm);
-}
-
-.rubric-option.selected .rubric-option-icon {
-    color: var(--color-primary-600);
-}
-
 .rubric-option-name {
     font-weight: var(--font-weight-medium);
-    font-size: var(--font-size-sm);
-    color: var(--text-primary);
 }
 
 .rubric-option-meta {
     font-size: var(--font-size-xs);
     color: var(--text-secondary);
-    padding-left: calc(var(--spacing-2) + 1em);
+}
+
+.rubric-peek summary {
+    cursor: pointer;
+    color: var(--text-secondary);
+}
+
+.rubric-peek ul {
+    margin-top: var(--spacing-2);
+    padding-left: var(--spacing-5);
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+}
+
+.rubric-peek strong {
+    color: var(--text-primary);
 }

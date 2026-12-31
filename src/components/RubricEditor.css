@@ -60,13 +60,6 @@
     font-size: var(--font-size-sm);
 }
 
-@media (prefers-color-scheme: dark) {
-    .editor-error {
-        background: rgba(239, 68, 68, 0.1);
-        color: var(--color-error-500);
-    }
-}
-
 /* Criteria Section */
 .criteria-section {
     margin-top: var(--spacing-6);
@@ -251,7 +244,7 @@
 
 .template-card:hover {
     border-color: var(--color-primary, #6366f1);
-    box-shadow: 0 2px 8px rgba(99, 102, 241, 0.15);
+    box-shadow: 0 2px 8px rgba(255, 138, 61, 0.15);
 }
 
 .template-icon {

@@ -36,17 +36,17 @@ export function isAllowedOrigin(origin, allowlist) {
 }
 
 /**
- * 환경변수 + 디폴트로 allowlist 구성.
- * - ALLOWED_ORIGINS env (콤마 구분)에 추가 도메인 명시 가능
- * - 디폴트: pro-of-ai.vercel.app + proofai-*.vercel.app preview + localhost
+ * 허용 주소 목록
+ * - 운영 주소와 이 계정의 미리보기 배포만 기본으로 연다.
+ * - localhost는 Vercel 밖(내 컴퓨터)에서 돌 때만 연다.
+ * - 다른 주소는 ALLOWED_ORIGINS에 쉼표로 적는다.
  */
 export function defaultAllowlist(env = process.env) {
     const list = [
         'https://pro-of-ai.vercel.app',
-        /^https:\/\/proofai-[a-z0-9-]+(?:-greatsongs-projects)?\.vercel\.app$/,
-        'http://localhost:5173',
-        'http://localhost:3000',
+        /^https:\/\/proofai-[a-z0-9-]+-greatsongs-projects\.vercel\.app$/,
     ]
+    if (!env.VERCEL) list.push(/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/)
     const extra = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)
     return [...list, ...extra]
 }

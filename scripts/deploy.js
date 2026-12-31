@@ -19,7 +19,9 @@ const CHECK_ONLY = process.argv.includes('--check-only')
 
 const EXPECTED_PROJECT = 'proofai'
 const EXPECTED_DOMAIN = 'pro-of-ai.vercel.app'
-const REQUIRED_ENV_VARS = ['GEMINI_API_KEY', 'CLAUDE_API_KEY', 'OPENAI_API_KEY', 'SECRET_API_PIN', 'JWT_SECRET']
+const REQUIRED_ENV_VARS = ['CLAUDE_API_KEY', 'SECRET_API_PIN', 'ADMIN_PASSWORD', 'JWT_SECRET', 'KV_REST_API_URL', 'KV_REST_API_TOKEN']
+// 예전에 쓰던 값. 남아 있으면 지우라고 알린다.
+const RETIRED_ENV_VARS = ['GEMINI_API_KEY', 'VITE_ADMIN_PASSWORD']
 
 function log(msg) { console.log(`\x1b[36m[deploy]\x1b[0m ${msg}`) }
 function warn(msg) { console.log(`\x1b[33m[경고]\x1b[0m ${msg}`) }
@@ -46,8 +48,10 @@ try {
     if (missing.length > 0) {
         fail(`다음 환경변수가 Vercel에 설정되지 않았습니다: ${missing.join(', ')}\n  → Vercel 대시보드 또는 CLI로 추가: npx vercel env add <NAME> production`)
     }
+    const retired = RETIRED_ENV_VARS.filter(v => envOutput.includes(v))
+    if (retired.length > 0) warn(`이제 쓰지 않는 환경변수입니다. 지워 주세요: ${retired.join(', ')}`)
     ok(`필수 환경변수 ${REQUIRED_ENV_VARS.length}개 모두 설정됨`)
-} catch (e) {
+} catch {
     warn('Vercel 환경변수 목록을 가져올 수 없습니다. Vercel CLI 로그인 상태를 확인하세요.')
 }
 

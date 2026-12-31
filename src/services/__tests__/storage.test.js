@@ -1,14 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
     loadFromStorage,
     saveToStorage,
     removeFromStorage,
     clearAllStorage,
-    encodeApiKey,
-    decodeApiKey,
-    hashPassword,
-    verifyPassword,
-    isHashed,
+    removeRetiredKeys,
 } from '../storage'
 
 describe('storage', () => {
@@ -66,65 +62,27 @@ describe('storage', () => {
             expect(localStorage.getItem('ai-chat-eval-b')).toBeNull()
             expect(localStorage.getItem('other-key')).toBe('3')
         })
-    })
 
-    describe('encodeApiKey / decodeApiKey', () => {
-        it('빈 문자열 → 빈 문자열', () => {
-            expect(encodeApiKey('')).toBe('')
-            expect(decodeApiKey('')).toBe('')
-        })
+        it('sessionStorage에 있는 가져온 대화와 PIN 토큰도 지운다', () => {
+            sessionStorage.setItem('ai-chat-eval-imported-chat', '"가져온 대화"')
+            sessionStorage.setItem('ai-chat-eval-studentToken', '{}')
+            sessionStorage.setItem('other-key', '3')
 
-        it('왕복 인코딩/디코딩 일치', () => {
-            const key = 'sk-ant-api-key-12345'
-            expect(decodeApiKey(encodeApiKey(key))).toBe(key)
-        })
+            expect(clearAllStorage()).toBe(true)
 
-        it('유효하지 않은 base64 → 원본 반환', () => {
-            // atob throws on truly invalid base64 — the function catches and returns original
-            expect(decodeApiKey('not-base64!@#$%')).toBe('not-base64!@#$%')
+            expect(sessionStorage.getItem('ai-chat-eval-imported-chat')).toBeNull()
+            expect(sessionStorage.getItem('ai-chat-eval-studentToken')).toBeNull()
+            expect(sessionStorage.getItem('other-key')).toBe('3')
         })
     })
 
-    describe('hashPassword', () => {
-        it('동일 입력 → 동일 해시', async () => {
-            const hash1 = await hashPassword('mypassword')
-            const hash2 = await hashPassword('mypassword')
-            expect(hash1).toBe(hash2)
-        })
-
-        it('64자 hex 문자열 반환', async () => {
-            const hash = await hashPassword('test')
-            expect(hash).toMatch(/^[a-f0-9]{64}$/)
-        })
-    })
-
-    describe('verifyPassword', () => {
-        it('올바른 비밀번호 → true', async () => {
-            const hash = await hashPassword('correct')
-            expect(await verifyPassword('correct', hash)).toBe(true)
-        })
-
-        it('잘못된 비밀번호 → false', async () => {
-            const hash = await hashPassword('correct')
-            expect(await verifyPassword('wrong', hash)).toBe(false)
-        })
-    })
-
-    describe('isHashed', () => {
-        it('64자 hex → true', () => {
-            expect(isHashed('a'.repeat(64))).toBe(true)
-        })
-
-        it('짧은 문자열 → false', () => {
-            expect(isHashed('short')).toBe(false)
-        })
-
-        it('비hex 문자 → false', () => {
-            expect(isHashed('g'.repeat(64))).toBe(false)
-        })
-
-        it('null → false', () => {
-            expect(isHashed(null)).toBe(false)
-        })
+    it('removeRetiredKeys: 예전 판이 남긴 API 키와 비밀번호 해시를 지운다', () => {
+        localStorage.setItem('ai-chat-eval-apiSettings', '{"apiKey":"x"}')
+        localStorage.setItem('ai-chat-eval-adminPassword', '"hash"')
+        localStorage.setItem('ai-chat-eval-evaluationHistory', '[]')
+        removeRetiredKeys()
+        expect(localStorage.getItem('ai-chat-eval-apiSettings')).toBeNull()
+        expect(localStorage.getItem('ai-chat-eval-adminPassword')).toBeNull()
+        expect(localStorage.getItem('ai-chat-eval-evaluationHistory')).toBe('[]')
     })
 })

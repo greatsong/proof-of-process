@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { saveEvaluationToHistory, getEvaluationHistory, clearEvaluationHistory } from '../evaluationHistory'
 
 describe('evaluationHistory', () => {

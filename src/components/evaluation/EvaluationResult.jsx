@@ -1,192 +1,138 @@
-/**
- * EvaluationResult - 평가 결과 오케스트레이터
- * 하위 컴포넌트를 조합하여 전체 평가 보고서를 렌더링합니다.
- */
-import { useState, useRef } from 'react'
-import html2pdf from 'html2pdf.js'
+/** 평가 결과 화면과 PDF 저장 */
+import { lazy, Suspense, useRef, useState } from 'react'
 import { getGradeColor } from '../../constants'
+import { describeCounts } from '../../../shared/privacy.js'
 import ScoreOverview from './ScoreOverview'
-import RadarChart from './RadarChart'
 import CriteriaDetail from './CriteriaDetail'
 import '../EvaluationResult.css'
 
-function EvaluationResult({ result, onReset, apiSettings }) {
+const RadarChart = lazy(() => import('./RadarChart'))
+
+const PDF_OPTIONS = {
+    margin: 10,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true, logging: false, scrollY: 0, windowWidth: 794, backgroundColor: '#ffffff' },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    // 이 묶음들은 두 쪽으로 잘리지 않게 한다.
+    pagebreak: { mode: [], avoid: ['.highlight-sections', '.characteristics', '.radar-chart-section', '.score-head', '.detail-item', '.suggestions', '.conversation-flow'] },
+}
+
+/** 가린 정보와 뺀 문장을 알려 준다. */
+function SafetyNotes({ masked, removedInstructions }) {
+    const maskedText = describeCounts(masked || {})
+    if (!maskedText && !removedInstructions) return null
+    return (
+        <ul className="safety-notes">
+            {maskedText && <li>{maskedText}를 가리고 평가했어요.</li>}
+            {removedInstructions > 0 && (
+                <li>점수를 달라고 하는 문장 {removedInstructions}개를 빼고 평가했어요. 이런 문장은 점수에 영향을 주지 않아요.</li>
+            )}
+        </ul>
+    )
+}
+
+function EvaluationResult({ result, masked, removedInstructions = 0, rubricName, aiName, onReset }) {
     const [studentId, setStudentId] = useState('')
     const [studentName, setStudentName] = useState('')
-    const resultsRef = useRef(null)
+    const [isSaving, setIsSaving] = useState(false)
+    const [saveError, setSaveError] = useState('')
+    const reportRef = useRef(null)
 
     if (!result) return null
 
-    // 모델 표시명 생성
-    const getModelDisplay = () => {
-        if (!apiSettings) return 'N/A'
-        const { provider, models = {} } = apiSettings
-        if (provider === 'ensemble') return 'Ensemble (Triple AI)'
-        const modelName = models[provider] || 'Default'
-        return `${provider.toUpperCase()}: ${modelName}`
-    }
-
-    const {
-        grade,
-        criteriaScores,
-        qualitativeEvaluation,
-        suggestions,
-        verificationSummary,
-        conversationFlow,
-        ethicsCheck
-    } = result
-
-    const gradeColors = getGradeColor(grade)
-
     const downloadReport = async () => {
+        setIsSaving(true)
+        setSaveError('')
         try {
-            const element = resultsRef.current
-            if (!element) {
-                console.error('Evaluation result element not found for PDF generation.')
-                return
-            }
-
+            const { default: html2pdf } = await import('html2pdf.js')
+            const parts = ['AI대화평가', studentId.trim(), studentName.trim(), new Date().toISOString().slice(0, 10)]
             document.body.classList.add('is-pdf-rendering')
-
-            const fileNameParts = ['AI채팅평가']
-            const firstId = studentId.split(/[,\s]/)[0]
-            const firstName = studentName.split(/[,\s]/)[0]
-            if (firstId) fileNameParts.push(firstId)
-            if (firstName) fileNameParts.push(firstName)
-            fileNameParts.push(new Date().toISOString().slice(0, 10))
-
-            const opt = {
-                margin: 10,
-                filename: `${fileNameParts.join('_')}.pdf`,
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: {
-                    scale: 2,
-                    useCORS: true,
-                    logging: false,
-                    scrollY: 0,
-                    windowWidth: 794,
-                    width: 794,
-                    backgroundColor: '#ffffff'
-                },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                pagebreak: { mode: ['css', 'legacy'] }
-            }
-
             await new Promise(resolve => setTimeout(resolve, 500))
-            await html2pdf().set(opt).from(element).save()
-        } catch (err) {
-            console.error('PDF generation failed:', err)
-            alert(`PDF 생성 실패: ${err.message}`)
+            // 그래프는 캔버스를 빼고 RadarChart가 만들어 둔 그림으로 넣는다.
+            const report = reportRef.current.cloneNode(true)
+            report.querySelectorAll('canvas').forEach(canvas => canvas.remove())
+            await html2pdf()
+                .set({ ...PDF_OPTIONS, filename: `${parts.filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf` })
+                .from(report)
+                .save()
+        } catch {
+            setSaveError('PDF를 만들지 못했습니다. 다시 하거나 화면을 캡처해 주세요.')
         } finally {
             document.body.classList.remove('is-pdf-rendering')
+            setIsSaving(false)
         }
     }
 
     return (
         <>
-        <div className="evaluation-result" ref={resultsRef}>
-            {/* 1페이지: 요약 */}
-            <div className="pdf-summary-page">
-                {/* PDF 전용 헤더 (PDF 생성 시에만 표시) */}
-                <div className="pdf-only-header">
-                    <h1>AI 채팅 평가 보고서</h1>
-                    <div className="pdf-info-row">
-                        <div className="pdf-student-info">
-                            <div className="pdf-info-group">
-                                <span className="info-label">학번</span>
-                                <span className="info-value">{studentId || '-'}</span>
+            <div className="evaluation-result" ref={reportRef}>
+                <div className="pdf-summary-page">
+                    <div className="pdf-only-header">
+                        <h1>AI 대화 평가 보고서</h1>
+                        <div className="pdf-info-row">
+                            <div className="pdf-student-info">
+                                {[['학번', studentId], ['이름', studentName], ['평가 기준', rubricName], ['평가를 도운 AI', aiName]].map(([label, value]) => (
+                                    <div className="pdf-info-group" key={label}>
+                                        <span className="info-label">{label}</span>
+                                        <span className="info-value">{value || '-'}</span>
+                                    </div>
+                                ))}
                             </div>
-                            <div className="pdf-info-group">
-                                <span className="info-label">이름</span>
-                                <span className="info-value">{studentName || '-'}</span>
-                            </div>
-                            <div className="pdf-info-group">
-                                <span className="info-label">평가 도우미</span>
-                                <span className="info-value">{getModelDisplay()}</span>
-                            </div>
-                        </div>
-                        <div className="pdf-date">
-                            발급일시: {new Date().toLocaleString('ko-KR')}
+                            <div className="pdf-date">만든 때: {new Date().toLocaleString('ko-KR')}</div>
                         </div>
                     </div>
-                </div>
 
-                {/* 앙상블 부분 참여 안내 */}
-                {result.ensembleInfo && result.ensembleInfo.succeeded < result.ensembleInfo.requested && (
-                    <div className="ensemble-partial-notice">
-                        ⚠️ 앙상블 평가: AI {result.ensembleInfo.requested}개 중 {result.ensembleInfo.succeeded}개만 참여했습니다
-                        ({result.ensembleInfo.providers.join(', ')}). 일부 모델이 응답하지 않아 평가 신뢰도가 낮아질 수 있습니다.
+                    <div className="result-header">
+                        <h2>평가 결과</h2>
+                        <button type="button" onClick={onReset} className="btn btn-secondary btn-sm">새로 평가하기</button>
                     </div>
-                )}
 
-                {/* 웹 전용 헤더 — 저장(다운로드)은 보고서 하단으로 이동 */}
-                <div className="result-header">
-                    <h2>📊 평가 결과</h2>
-                    <div className="result-actions">
-                        <button onClick={onReset} className="btn btn-ghost btn-sm">
-                            🔄 다시 평가
-                        </button>
+                    <p className="ai-disclosure">
+                        평가를 도운 AI: {aiName}. 점수는 참고이고, 최종 평가는 선생님이 합니다. AI는 틀릴 수 있으니 이상한 점은 선생님께 말해 주세요.
+                    </p>
+
+                    {result.needsCare && (
+                        <div className="care-note" role="note">
+                            <strong>혹시 힘든 일이 있나요?</strong>
+                            <p>혼자 두지 말고 믿을 수 있는 선생님이나 어른에게 이야기해 주세요. 청소년상담 1388은 언제든 전화나 문자로 받아요.</p>
+                        </div>
+                    )}
+
+                    <ScoreOverview result={result} gradeColors={getGradeColor(result.grade)} />
+
+                    <Suspense fallback={null}>
+                        <RadarChart criteriaScores={result.criteriaScores} />
+                    </Suspense>
+                </div>
+
+                <div className="pdf-details-page">
+                    <CriteriaDetail result={result} />
+                    <SafetyNotes masked={masked} removedInstructions={removedInstructions} />
+                </div>
+            </div>
+
+            <div className="report-save-section student-info-input card">
+                <h3>보고서 저장</h3>
+                <p className="info-hint">학번과 이름은 PDF에만 들어가요. 서버로 보내지 않고 저장하지도 않아요.</p>
+                <div className="student-info-fields">
+                    <div className="form-group">
+                        <label htmlFor="studentId">학번 (안 써도 돼요)</label>
+                        <input type="text" id="studentId" className="input" value={studentId} autoComplete="off"
+                            onChange={e => setStudentId(e.target.value)} />
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="studentName">이름 (안 써도 돼요)</label>
+                        <input type="text" id="studentName" className="input" value={studentName} autoComplete="off"
+                            onChange={e => setStudentName(e.target.value)} />
                     </div>
                 </div>
-
-                {/* 점수 요약 + 특징 + 하이라이트 */}
-                <ScoreOverview result={result} gradeColors={gradeColors} ethicsCheck={ethicsCheck} />
-
-                {/* 레이더 차트 */}
-                <RadarChart criteriaScores={criteriaScores} />
-            </div>
-
-            {/* PDF 페이지 구분선 */}
-            <div className="html2pdf__page-break"></div>
-
-            {/* 2페이지+: 상세 평가 */}
-            <div className="pdf-details-page">
-                <CriteriaDetail
-                    criteriaScores={criteriaScores}
-                    qualitativeEvaluation={qualitativeEvaluation}
-                    suggestions={suggestions}
-                    verificationSummary={verificationSummary}
-                    conversationFlow={conversationFlow}
-                />
-            </div>
-        </div>
-
-        {/* 보고서를 다 읽은 뒤 저장 — resultsRef(=PDF 캡처) 밖이라 PDF에는 포함되지 않음 */}
-        <div className="report-save-section student-info-input card">
-            <h3>💾 보고서 저장</h3>
-            <p className="info-hint">
-                보고서를 확인하셨다면 아래에서 PDF로 저장하세요. 학번·이름을 입력하면 파일명에 포함됩니다. (서버에 저장되지 않습니다)
-            </p>
-            <div className="student-info-fields">
-                <div className="form-group">
-                    <label htmlFor="studentId">학번</label>
-                    <input
-                        type="text"
-                        id="studentId"
-                        className="input"
-                        value={studentId}
-                        onChange={(e) => setStudentId(e.target.value)}
-                        placeholder="예: 20101"
-                    />
-                </div>
-                <div className="form-group">
-                    <label htmlFor="studentName">이름</label>
-                    <input
-                        type="text"
-                        id="studentName"
-                        className="input"
-                        value={studentName}
-                        onChange={(e) => setStudentName(e.target.value)}
-                        placeholder="예: 홍길동"
-                    />
+                {saveError && <p className="form-error" role="alert">{saveError}</p>}
+                <div className="result-actions save-actions">
+                    <button type="button" onClick={downloadReport} className="btn btn-primary" disabled={isSaving}>
+                        {isSaving ? '만드는 중...' : 'PDF로 저장'}
+                    </button>
                 </div>
             </div>
-            <div className="result-actions save-actions">
-                <button onClick={downloadReport} className="btn btn-secondary">
-                    📥 PDF로 저장
-                </button>
-            </div>
-        </div>
         </>
     )
 }

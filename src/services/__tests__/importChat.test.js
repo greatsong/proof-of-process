@@ -3,7 +3,7 @@ import { turnsToCanonicalText } from '../importChat'
 import { parseChatContent, analyzeTurns } from '../chatParser'
 
 // 비교 편의를 위해 무력화용 제로폭 공백(U+200B)을 제거
-const stripZwsp = (s) => s.replace(/​/g, '')
+const stripZwsp = (s) => s.replace(/\u200B/g, '')
 
 describe('turnsToCanonicalText', () => {
     it('user/ai 턴을 사용자:/AI: 블록으로 변환', () => {

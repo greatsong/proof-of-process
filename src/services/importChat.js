@@ -23,7 +23,7 @@ const CHAT_API_BASE =
  * 심어 평가를 조작할 수 있다. 이어지는 각 줄 앞에 제로폭 공백(U+200B)을 붙이면
  * 줄 시작(^)이 라벨 정규식과 일치하지 않아 위조가 차단된다. (사람 눈엔 보이지 않음)
  */
-const ZWSP = '​'; // 제로폭 공백 — 사람 눈엔 보이지 않지만 줄 시작이 라벨 정규식과 일치하지 않게 함
+const ZWSP = '\u200B'; // 제로폭 공백 — 사람 눈엔 보이지 않지만 줄 시작이 라벨 정규식과 일치하지 않게 함
 
 function neutralizeBody(content) {
   const text = (content || '').trim();

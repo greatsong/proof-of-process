@@ -1,15 +1,14 @@
 import { useState } from 'react'
-import { useEvaluation } from '../context/EvaluationContext'
+import { DEFAULT_RUBRIC } from '../../shared/rubric.js'
 import { RUBRIC_TEMPLATES } from '../data/rubricTemplates'
 import './RubricEditor.css'
 
-function RubricEditor({ rubric, onSave, onCancel }) {
-    const { DEFAULT_RUBRIC } = useEvaluation()
-
+function RubricEditor({ rubric, onSave, onCancel, isSaving = false }) {
     const [name, setName] = useState(rubric?.name || '')
     const [criteria, setCriteria] = useState(
         rubric?.criteria || []
     )
+    const [ethicsCheck, setEthicsCheck] = useState(rubric?.ethicsCheck || null)
     const [importText, setImportText] = useState('')
     const [showImport, setShowImport] = useState(false)
     const [showTemplates, setShowTemplates] = useState(false)
@@ -77,7 +76,7 @@ function RubricEditor({ rubric, onSave, onCancel }) {
     const handleImport = () => {
         try {
             const parsed = JSON.parse(importText)
-
+            setEthicsCheck(parsed.ethicsCheck || null)
 
             // Format name from title and teacherIntent if available
             let newName = parsed.name || ''
@@ -105,18 +104,20 @@ function RubricEditor({ rubric, onSave, onCancel }) {
             setShowImport(false)
             setImportText('')
             setError('')
-        } catch (err) {
+        } catch {
             setError('JSON 형식이 올바르지 않습니다.')
         }
     }
 
     const loadDefaultTemplate = () => {
         setName(DEFAULT_RUBRIC.name)
+        setEthicsCheck(DEFAULT_RUBRIC.ethicsCheck || null)
         setCriteria(DEFAULT_RUBRIC.criteria.map(c => ({ ...c })))
     }
 
     const loadTemplate = (template) => {
         setName(template.name)
+        setEthicsCheck(template.ethicsCheck || null)
         setCriteria(template.criteria.map(c => ({ ...c, levels: c.levels.map(l => ({ ...l })) })))
         setShowTemplates(false)
         setError('')
@@ -143,7 +144,7 @@ function RubricEditor({ rubric, onSave, onCancel }) {
             return
         }
 
-        onSave({ name, criteria })
+        onSave({ name, criteria, description: rubric?.description, ...(ethicsCheck ? { ethicsCheck } : {}) })
     }
 
     return (
@@ -156,21 +157,21 @@ function RubricEditor({ rubric, onSave, onCancel }) {
                         onClick={() => setShowImport(!showImport)}
                         className="btn btn-ghost btn-sm"
                     >
-                        📥 JSON 불러오기
+                        JSON 불러오기
                     </button>
                     <button
                         type="button"
                         onClick={loadDefaultTemplate}
                         className="btn btn-ghost btn-sm"
                     >
-                        📋 기본 템플릿
+                        기본 템플릿
                     </button>
                     <button
                         type="button"
                         onClick={() => setShowTemplates(!showTemplates)}
                         className="btn btn-ghost btn-sm"
                     >
-                        📚 교과 템플릿
+                        교과 템플릿
                     </button>
                 </div>
             </div>
@@ -235,7 +236,7 @@ function RubricEditor({ rubric, onSave, onCancel }) {
             {/* Error */}
             {error && (
                 <div className="editor-error">
-                    ⚠️ {error}
+                    {error}
                 </div>
             )}
 
@@ -374,8 +375,9 @@ function RubricEditor({ rubric, onSave, onCancel }) {
                     type="button"
                     onClick={handleSave}
                     className="btn btn-primary"
+                    disabled={isSaving}
                 >
-                    저장
+                    {isSaving ? '저장 중...' : '저장'}
                 </button>
                 <button
                     type="button"

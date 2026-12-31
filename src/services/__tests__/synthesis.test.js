@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { synthesizeKRunResults, synthesizeResults } from '../synthesis'
+import { synthesizeKRunResults } from '../synthesis'
 
 describe('synthesizeKRunResults', () => {
     const makeResult = (score, criteria = []) => ({
@@ -91,58 +91,11 @@ describe('synthesizeKRunResults', () => {
         const result = synthesizeKRunResults(results)
         expect(result.conversationFlow).toBe('abc')
     })
-})
 
-describe('synthesizeResults', () => {
-    const makeJSON = (score) => JSON.stringify({
-        totalScore: score,
-        grade: 'B',
-        criteriaScores: [{ name: '질문', score: 4, maxScore: 5 }],
-        characteristics: [`특징-${score}`],
-        qualitativeEvaluation: `평가-${score}`,
-        suggestions: [`제안-${score}`],
-    })
-
-    it('정상 JSON 텍스트 3개 → 종합 JSON 문자열 반환', () => {
-        const texts = [makeJSON(80), makeJSON(90), makeJSON(85)]
-        const result = JSON.parse(synthesizeResults(texts))
-        expect(result.totalScore).toBe(85)
-    })
-
-    it('마크다운 코드블록 JSON 추출', () => {
-        const texts = ['```json\n' + makeJSON(80) + '\n```', makeJSON(90)]
-        const result = JSON.parse(synthesizeResults(texts))
-        expect(result.totalScore).toBe(85)
-    })
-
-    it('파싱 실패한 항목 무시', () => {
-        const texts = [makeJSON(80), 'invalid json', makeJSON(90)]
-        const result = JSON.parse(synthesizeResults(texts))
-        expect(result.totalScore).toBe(85)
-    })
-
-    it('전부 파싱 실패 → 첫 텍스트 원본 반환', () => {
-        const texts = ['invalid1', 'invalid2']
-        const result = synthesizeResults(texts)
-        expect(result).toBe('invalid1')
-    })
-
-    it('criteriaScores 인덱스 기반 평균', () => {
-        const texts = [
-            JSON.stringify({ totalScore: 80, criteriaScores: [{ name: '질문', score: 3, maxScore: 5 }], qualitativeEvaluation: 'a', characteristics: [], suggestions: [] }),
-            JSON.stringify({ totalScore: 90, criteriaScores: [{ name: '질문', score: 5, maxScore: 5 }], qualitativeEvaluation: 'b', characteristics: [], suggestions: [] }),
-        ]
-        const result = JSON.parse(synthesizeResults(texts))
-        expect(result.criteriaScores[0].score).toBe(4) // (3+5)/2 = 4
-    })
-
-    it('qualitativeEvaluation: "[의견 N]" 형식 병합', () => {
-        const texts = [
-            JSON.stringify({ totalScore: 80, criteriaScores: [], qualitativeEvaluation: '좋음', characteristics: [], suggestions: [] }),
-            JSON.stringify({ totalScore: 90, criteriaScores: [], qualitativeEvaluation: '우수', characteristics: [], suggestions: [] }),
-        ]
-        const result = JSON.parse(synthesizeResults(texts))
-        expect(result.qualitativeEvaluation).toContain('[의견 1]')
-        expect(result.qualitativeEvaluation).toContain('[의견 2]')
+    it('한 번만 튄 점수는 가운데값에 영향을 주지 않는다', () => {
+        const cs = score => [{ criterionId: 'c1', name: '질문', score, maxScore: 5, quotes: [], droppedQuotes: 0 }]
+        const rubric = { criteria: [{ id: 'c1', weight: 100 }] }
+        const results = [4, 4, 1].map(n => ({ ...makeResult(n * 20), criteriaScores: cs(n) }))
+        expect(synthesizeKRunResults(results, rubric).totalScore).toBe(80)
     })
 })

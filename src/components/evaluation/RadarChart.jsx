@@ -10,6 +10,7 @@ import {
     Tooltip,
     Legend
 } from 'chart.js'
+import { useMemo, useRef } from 'react'
 import { Radar } from 'react-chartjs-2'
 
 // Chart.js 컴포넌트 등록
@@ -35,12 +36,19 @@ function getRadarInsight(criteriaScores) {
     const weakName = criteriaScores[weakIdx].name
 
     if (range <= 15) {
-        return `전체적으로 균형 잡힌 역량을 보여주고 있어요. (평균 ${Math.round(avgPct)}%)`
+        return `항목들이 고르게 나왔어요. (평균 ${Math.round(avgPct)}%)`
     }
-    return `'${bestName}'이(가) 가장 강하고, '${weakName}'에 더 집중하면 균형 잡힌 성장이 가능해요.`
+    return `가장 높은 항목은 '${bestName}', 다음에 더 해 볼 항목은 '${weakName}'이에요.`
 }
 
 function RadarChart({ criteriaScores }) {
+    // PDF에는 캔버스 대신 같은 그림을 넣는다. 휴대폰에서 캔버스를 그대로 옮기면 늘어난다.
+    const printImage = useRef(null)
+    const plugins = useMemo(() => [{
+        id: 'printImage',
+        afterRender: chart => { if (printImage.current) printImage.current.src = chart.toBase64Image() },
+    }], [])
+
     if (!criteriaScores || criteriaScores.length < 3) return null
 
     const data = {
@@ -48,27 +56,28 @@ function RadarChart({ criteriaScores }) {
             c.name.length > 8 ? c.name.slice(0, 8) + '...' : c.name
         ),
         datasets: [{
-            label: '역량 점수 (%)',
+            label: '점수 (%)',
             data: criteriaScores.map(c => (c.score / c.maxScore) * 100),
-            backgroundColor: 'rgba(121, 80, 242, 0.2)',
-            borderColor: 'rgba(121, 80, 242, 1)',
+            backgroundColor: 'rgba(232, 89, 12, 0.2)',
+            borderColor: 'rgba(232, 89, 12, 1)',
             borderWidth: 2,
-            pointBackgroundColor: 'rgba(121, 80, 242, 1)',
+            pointBackgroundColor: 'rgba(232, 89, 12, 1)',
             pointBorderColor: '#fff',
             pointHoverBackgroundColor: '#fff',
-            pointHoverBorderColor: 'rgba(121, 80, 242, 1)'
+            pointHoverBorderColor: 'rgba(232, 89, 12, 1)'
         }]
     }
 
     const options = {
         responsive: true,
+        animation: false, // 움직이는 중에 PDF를 만들면 값이 빠진다
         maintainAspectRatio: true,
         scales: {
             r: {
                 beginAtZero: true,
                 max: 100,
                 ticks: {
-                    stepSize: 20,
+                    stepSize: 50,
                     font: { size: 10 }
                 },
                 pointLabels: {
@@ -88,9 +97,10 @@ function RadarChart({ criteriaScores }) {
 
     return (
         <div className="radar-chart-section card">
-            <h3>🕸️ 역량 분포도</h3>
+            <h3>한눈에 보기</h3>
             <div className="radar-chart-container">
-                <Radar data={data} options={options} />
+                <Radar data={data} options={options} plugins={plugins} />
+                <img ref={printImage} className="radar-print" alt="" />
             </div>
             <p className="radar-insight">{getRadarInsight(criteriaScores)}</p>
         </div>

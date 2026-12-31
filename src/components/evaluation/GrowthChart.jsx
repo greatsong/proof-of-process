@@ -15,8 +15,8 @@ import '../EvaluationResult.css'
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend)
 
 const CRITERIA_COLORS = [
-    '#6366f1', '#10b981', '#f59e0b', '#ef4444',
-    '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16'
+    '#e8590c', '#0ca678', '#f2a900', '#d6336c',
+    '#1c9ad6', '#74b816', '#9c5cd4', '#8a5a2b'
 ]
 
 function getTrendMessage(scores) {
@@ -28,9 +28,9 @@ function getTrendMessage(scores) {
     const maxScore = Math.max(...scores)
 
     if (scores.length === 2) {
-        if (latest > previous) return { icon: '📈', message: '다시 상승세예요! 이 흐름을 유지해보세요.', type: 'positive' }
-        if (latest < previous) return { icon: '🌱', message: '점수가 내려갔지만 괜찮아요. 피드백을 확인하고 다시 도전해보세요!', type: 'neutral' }
-        return { icon: '🎯', message: '안정적인 수준을 유지하고 있어요. 한 단계 도약을 시도해볼까요?', type: 'neutral' }
+        if (latest > previous) return { message: '지난번보다 올랐어요.', type: 'positive' }
+        if (latest < previous) return { message: '지난번보다 낮아요. 다음에 해 볼 것을 하나 골라 해 보세요.', type: 'neutral' }
+        return { message: '점수가 비슷하게 이어지고 있어요.', type: 'neutral' }
     }
 
     const last3 = scores.slice(-3)
@@ -38,22 +38,22 @@ function getTrendMessage(scores) {
     const isFlat = last3.every((s, i) => i === 0 || Math.abs(s - last3[i - 1]) <= 2)
 
     if (isConsistentlyImproving && !isFlat) {
-        return { icon: '🚀', message: '꾸준히 성장하고 있어요! 지금처럼 계속해보세요.', type: 'positive' }
+        return { message: '꾸준히 오르고 있어요.', type: 'positive' }
     }
     if (latest === maxScore) {
-        return { icon: '🏆', message: '최고 점수를 달성했어요! 대단한 발전입니다.', type: 'positive' }
+        return { message: '지금까지 가운데 가장 높은 점수예요.', type: 'positive' }
     }
     if (latest > previous && !isConsistentlyImproving) {
-        return { icon: '📈', message: '다시 상승세예요! 이 흐름을 유지해보세요.', type: 'positive' }
+        return { message: '지난번보다 올랐어요.', type: 'positive' }
     }
     if (isFlat) {
-        return { icon: '🎯', message: '안정적인 수준을 유지하고 있어요. 한 단계 도약을 시도해볼까요?', type: 'neutral' }
+        return { message: '점수가 비슷하게 이어지고 있어요.', type: 'neutral' }
     }
     if (latest < previous && latest >= avg) {
-        return { icon: '💪', message: '조금 주춤했지만 평균 이상이에요. 힘내세요!', type: 'neutral' }
+        return { message: '지난번보다 낮지만 평균보다는 높아요.', type: 'neutral' }
     }
     if (latest < previous) {
-        return { icon: '🌱', message: '점수가 내려갔지만 괜찮아요. 피드백을 확인하고 다시 도전해보세요!', type: 'neutral' }
+        return { message: '지난번보다 낮아요. 다음에 해 볼 것을 하나 골라 해 보세요.', type: 'neutral' }
     }
     return null
 }
@@ -85,12 +85,12 @@ function getCriteriaGrowthInsight(chronological) {
 
     const parts = []
     if (bestGrowth.delta > 0) {
-        parts.push(`'${bestGrowth.name}' 역량이 가장 크게 성장했어요 (+${Math.round(bestGrowth.delta * 100)}%p)`)
+        parts.push(`'${bestGrowth.name}' 항목이 가장 많이 올랐어요 (+${Math.round(bestGrowth.delta * 100)}%p)`)
     }
     if (worstGrowth.delta < 0) {
-        parts.push(`'${worstGrowth.name}'은 다시 집중해보면 좋겠어요`)
+        parts.push(`'${worstGrowth.name}' 항목은 다시 살펴보세요`)
     } else if (worstGrowth.delta === 0 && bestGrowth.delta > 0) {
-        parts.push(`'${worstGrowth.name}'도 함께 키워보세요`)
+        parts.push(`'${worstGrowth.name}' 항목도 함께 해 보세요`)
     }
 
     return parts.length > 0 ? parts.join('. ') + '.' : null
@@ -99,14 +99,7 @@ function getCriteriaGrowthInsight(chronological) {
 function GrowthChart({ history, onClear }) {
     const [viewMode, setViewMode] = useState('total') // 'total' | 'criteria'
 
-    if (!history || history.length === 0) {
-        return (
-            <div className="growth-chart card">
-                <h3>📈 성장 추적</h3>
-                <p className="empty-state-text">아직 평가 기록이 없습니다. 평가를 완료하면 여기에 성장 그래프가 표시됩니다.</p>
-            </div>
-        )
-    }
+    if (!history || history.length === 0) return null
 
     const chronological = [...history].reverse()
 
@@ -139,12 +132,12 @@ function GrowthChart({ history, onClear }) {
         datasets: [{
             label: '종합 점수',
             data: scores,
-            borderColor: '#6366f1',
-            backgroundColor: 'rgba(99, 102, 241, 0.1)',
+            borderColor: '#e8590c',
+            backgroundColor: 'rgba(232, 89, 12, 0.1)',
             fill: true,
             tension: 0.3,
             pointRadius: 4,
-            pointBackgroundColor: '#6366f1'
+            pointBackgroundColor: '#e8590c'
         }]
     }
 
@@ -210,7 +203,7 @@ function GrowthChart({ history, onClear }) {
     return (
         <div className="growth-chart card">
             <div className="growth-chart-header">
-                <h3>📈 성장 추적</h3>
+                <h3>내 점수 기록</h3>
                 <div className="growth-chart-actions">
                     {hasCriteriaData && history.length >= 2 && (
                         <div className="view-toggle">
@@ -240,7 +233,7 @@ function GrowthChart({ history, onClear }) {
             {history.length === 1 ? (
                 <div className="growth-single">
                     <p>첫 번째 평가: <strong>{history[0].totalScore}점</strong> ({history[0].grade})</p>
-                    <p className="growth-hint">더 많이 평가하면 성장 그래프를 볼 수 있어요!</p>
+                    <p className="growth-hint">두 번 이상 평가하면 그래프로 볼 수 있어요. 이 기록은 이 브라우저에만 있어요.</p>
                 </div>
             ) : (
                 <>
@@ -268,13 +261,11 @@ function GrowthChart({ history, onClear }) {
                     </div>
                     {viewMode === 'total' && trendMessage && (
                         <div className={`growth-insight ${trendMessage.type}`}>
-                            <span className="insight-icon">{trendMessage.icon}</span>
                             <p className="insight-text">{trendMessage.message}</p>
                         </div>
                     )}
                     {viewMode === 'criteria' && criteriaGrowthInsight && (
                         <div className="growth-insight positive">
-                            <span className="insight-icon">🔍</span>
                             <p className="insight-text">{criteriaGrowthInsight}</p>
                         </div>
                     )}
