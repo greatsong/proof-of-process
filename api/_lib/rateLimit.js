@@ -41,7 +41,8 @@ export async function enforceRateLimit(store, key, limit, windowSec, message) {
 /** 성공한 시도는 세지 않는다. 한 학교가 주소 하나를 함께 써도 막히지 않게 하기 위해서다. */
 export async function refundRateLimit(store, key) {
     try {
-        await store.decr(key)
+        // 그사이 기한이 지나 값이 0 이하면 기한 없는 값이 남지 않게 지운다.
+        if (await store.decr(key) <= 0) await store.del(key)
     } catch {
         // 돌려놓지 못해도 정해진 시간이 지나면 풀린다.
     }

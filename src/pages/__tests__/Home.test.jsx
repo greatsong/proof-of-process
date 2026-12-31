@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../../App'
@@ -89,13 +89,16 @@ describe('붙여 넣기 → 가린 곳 확인 → 평가 → 결과', () => {
 })
 
 describe('처리방침', () => {
-    it('모든 화면 아래에서 열리고 필수 아홉 문항이 있다', async () => {
+    it('모든 화면 아래에서 열리고 열두 조와 모두 지우기가 있으며 빈칸이 없다', async () => {
         const user = userEvent.setup()
         open()
         await user.click(screen.getByRole('button', { name: '개인정보 처리방침' }))
-        for (const id of ['1-1', '1-2', '1-3', '2-1', '3-1', '4-1', '5-1', '5-2', '5-3']) {
-            expect(screen.getByRole('heading', { name: new RegExp(`^${id}\\.`) })).toBeInTheDocument()
+        const dialog = screen.getByRole('dialog')
+        for (let n = 1; n <= 12; n++) {
+            expect(within(dialog).getByRole('heading', { name: new RegExp(`^제${n}조`) })).toBeInTheDocument()
         }
-        expect(screen.getByText(/당곡 AI의 '평가받기'로 넘어온 때/)).toBeInTheDocument()
+        expect(within(dialog).getByText(/'평가받기'를 누르면 그 대화와 이름/)).toBeInTheDocument()
+        expect(within(dialog).getByRole('button', { name: /모두 지우기/ })).toBeInTheDocument()
+        expect(dialog.textContent).not.toMatch(/\[[가-힣]/)
     })
 })

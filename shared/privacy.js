@@ -14,7 +14,7 @@ export const MASK_LABELS = {
     secret: '비밀 키',
 }
 
-export const MAX_NAMES = 10
+export const MAX_NAMES = 30
 export const MAX_NAME_LEN = 30
 
 const SURNAMES = '김이박최정강조윤장임한오서신권황안송전홍유고문양손배백허남심노하곽성차주우구민류나진지엄채원천방공현함변염여추도소석선설마길연위표명기반라왕금옥육인맹제모탁국어은편용예경봉사부가복태목형피두감음빈동온호범좌팽승간상시갈'
@@ -22,7 +22,7 @@ const SURNAMES = '김이박최정강조윤장임한오서신권황안송전홍�
 // '저는 이과생입니다'처럼 이름이 아닌데 이름 꼴로 보이는 말
 const NOT_NAMES = new Set([
     '이과생', '문과생', '전학생', '유학생', '신입생', '재학생', '지원자', '고등학', '한국인', '조장이', '반장이',
-    '부반장', '주인공', '사용자', '개발자', '기획자', '초보자', '선생님', '학생이', '오늘은', '이용자',
+    '부반장', '주인공', '이야기', '전체가', '전원이', '모두가', '사용자', '개발자', '기획자', '초보자', '선생님', '학생이', '오늘은', '이용자',
 ])
 
 const ENDINGS = '입니다|이에요|예요|이라고|라고|이고|이며|이야|야'
@@ -34,8 +34,13 @@ const RULES = [
     ['secret', /(?<![A-Za-z0-9])(?:sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[A-Z0-9]{16})/g],
     ['email', /[A-Za-z0-9][A-Za-z0-9._%+-]*\s?@\s?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g],
     ['rrn', /(?<!\d)\d{6}\s?[-–]\s?[1-8]\d{6}(?!\d)/g],
+    // 붙임표 없이 쓴 주민번호는 앞 여섯 자리가 날짜일 때만 가린다.
+    ['rrn', /(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\s?[1-8]\d{6}(?!\d)/g],
     ['phone', /(?<![\d.])(?:\+?82[-.\s]?1[016789]|01[016789])[-.\s]{0,2}\d{3,4}[-.\s]{0,2}\d{4}(?!\d)/g],
     ['phone', /(?<![\d.])\(?0(?:2|[3-6][1-5]|70|50\d?)\)?[-.\s]\s?\d{3,4}[-.\s]\d{4}(?!\d)/g],
+    // 02)123-4567, 0212345678처럼 붙여 쓴 지역 번호
+    ['phone', /(?<![\d.])\(?0(?:2|[3-6][1-5]|70)\)\s?\d{3,4}[-.\s]?\d{4}(?!\d)/g],
+    ['phone', /(?<![\d.])0(?:2|[3-6][1-5]|70)\d{7,8}(?!\d)/g],
     ['studentId', /(?<!\d)[1-3]\s*학년\s*\d{1,2}\s*반\s*\d{1,2}\s*번(?!째)/g],
     ['studentId', /(?<!\d)\d{1,2}\s*반\s*\d{1,2}\s*번(?!째)/g],
 ]
@@ -47,17 +52,26 @@ const BARE_ID = /(?<![\dA-Za-z_.,₩$#/=+*-])([1-3])(0[1-9]|1\d|20)(0[1-9]|[1-3]
 
 const PERSON = `([${SURNAMES}][가-힣]{2})`
 const ID_WITH_NAME = new RegExp(`(\\[학번\\]\\s*)${PERSON}(?=(?:${ENDINGS})|[^가-힣]|$)`, 'g')
+const CLASS_NAME = new RegExp(`([1-3]\\s*학년\\s*\\d{1,2}\\s*반\\s+)${PERSON}(?=(?:${ENDINGS})|[^가-힣]|$)`, 'g')
 const LABELED_NAME = new RegExp(`((?:이름|성명|성함)\\s*[:：]\\s*)([${SURNAMES}][가-힣]{1,3}?)(?=(?:${ENDINGS})|[^가-힣]|$)`, 'g')
 const MY_NAME = new RegExp(`((?:이름은|성함은|저는|나는|전|난)\\s+(?:\\[학번\\]\\s*)?(?:[가-힣]+(?:고|중|초|고등학교|중학교)\\s+)?)${PERSON}(?=(?:${ENDINGS}))`, 'g')
 
 const escapeRegExp = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+const FULL_NAME = new RegExp(`^[${SURNAMES}][가-힣]{2}$`)
+
+/** '홍길동 김하늘'처럼 쉼표 없이 적은 온이름은 하나씩 나눈다. '김 하늘'은 한 이름으로 둔다. */
+function splitFullNames(raw) {
+    const words = raw.replace(/\d{4,8}/g, ' ').trim().split(/[\s\u200B]+/)
+    return words.length > 1 && words.every(w => FULL_NAME.test(w)) ? words : [raw]
+}
+
 /** 쉼표나 줄바꿈으로 적은 이름 칸을 목록으로 바꾼다. */
 export function parseNames(input) {
-    const list = Array.isArray(input) ? input : String(input ?? '').split(/[,，、\n/]+/)
+    const list = (Array.isArray(input) ? input : String(input ?? '').split(/[,，、\n/]+/))
+        .flatMap(raw => (typeof raw === 'string' ? splitFullNames(raw.replace(/[()（）]/g, ' ')) : []))
     const seen = new Set()
     for (const raw of list) {
-        if (typeof raw !== 'string') continue
         // '20101 홍길동'처럼 학번이 붙어 오면 이름만 남긴다. 학번은 따로 가려진다.
         const name = raw.replace(/\d{4,8}/g, ' ').replace(/[\s\u200B]+/g, ' ').trim().slice(0, MAX_NAME_LEN)
         if (name.replace(/\s/g, '').length >= 2) seen.add(name)
@@ -91,6 +105,7 @@ function namePatterns(name) {
  */
 export function maskPersonalInfo(text, { names = [] } = {}) {
     let out = String(text ?? '').normalize('NFC')
+        .replace(/[０-９＠－]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
     const found = []
     const add = (kind, original) => {
         found.push({ kind, original: original.trim() })
@@ -110,6 +125,7 @@ export function maskPersonalInfo(text, { names = [] } = {}) {
         return before + add('name', name)
     }
     out = out.replace(ID_WITH_NAME, takeName)
+    out = out.replace(CLASS_NAME, takeName)
     out = out.replace(LABELED_NAME, takeName)
     out = out.replace(MY_NAME, takeName)
 

@@ -23,7 +23,7 @@ vi.mock('@vercel/kv', () => ({
     },
 }))
 
-import { checkRateLimit } from '../rateLimit.js'
+import { checkRateLimit, refundRateLimit } from '../rateLimit.js'
 
 describe('checkRateLimit', () => {
     beforeEach(() => {
@@ -64,6 +64,12 @@ describe('checkRateLimit', () => {
         const { kv } = await import('@vercel/kv')
         await checkRateLimit('user:ttl', 5, 120)
         expect(kv.expire).toHaveBeenCalledWith(expect.any(String), 120)
+    })
+
+    it('기한이 지난 뒤 돌려놓아도 기한 없는 값이 남지 않는다', async () => {
+        const store = { decr: vi.fn().mockResolvedValue(-1), del: vi.fn() }
+        await refundRateLimit(store, 'rl:login:student:x')
+        expect(store.del).toHaveBeenCalledWith('rl:login:student:x')
     })
 
     it('KV 에러 시 막는다 (횟수를 셀 수 없으면 PIN 추측과 비용을 막을 수 없음)', async () => {

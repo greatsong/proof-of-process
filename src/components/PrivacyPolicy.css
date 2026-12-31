@@ -189,6 +189,7 @@
     }
 
     .privacy-table-wrap td {
+        display: flow-root; /* 두 줄짜리 머리글이 아래 칸과 겹치지 않게 */
         padding: 2px 0 2px 88px;
         border: 0;
     }

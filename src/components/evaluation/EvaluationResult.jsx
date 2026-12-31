@@ -49,6 +49,8 @@ function EvaluationResult({ result, masked, removedInstructions = 0, rubricName,
             // 종이에는 접힌 점수와 근거까지 모두 펼쳐 넣는다.
             const report = reportRef.current.cloneNode(true)
             report.querySelectorAll('details').forEach(d => { d.open = true })
+            // 힘든 일을 묻는 안내는 학생에게만 보인다. 제출하는 종이에는 넣지 않는다.
+            report.querySelectorAll('.care-note').forEach(n => n.remove())
             await html2pdf()
                 .set({ ...PDF_OPTIONS, filename: `${parts.filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf` })
                 .from(report)
