@@ -43,6 +43,7 @@ vi.mock('react-chartjs-2', () => ({
 }))
 
 vi.mock('chart.js', () => ({
+    Title: {},
     Chart: { register: vi.fn() },
     CategoryScale: vi.fn(),
     LinearScale: vi.fn(),

@@ -1,496 +1,59 @@
-# AI 채팅 평가 시스템 (AI Chat Evaluator)
+# ProofAI, AI 대화 평가
 
-> AI(ChatGPT, Claude, Gemini 등)와의 채팅 기록을 **루브릭 기반**으로 분석하여 정량·정성적 피드백을 제공하는 교육용 웹 애플리케이션
+학생이 AI와 나눈 대화를 붙여 넣으면 결과물이 아니라 **생각의 과정**을 루브릭으로 살펴보고, 근거와 다음에 해 볼 것을 알려 주는 웹앱입니다. AI가 평가를 돕지만 점수는 참고이고 최종 평가는 선생님이 합니다.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/greatsong/proof-of-process)
+## 쓰는 순서
 
----
+1. 대화를 붙여 넣거나 파일을 고릅니다(.txt, .json, .md, .html, .csv). 당곡 AI의 '평가받기'로도 들어옵니다.
+2. 가려진 곳(메일, 전화번호, 학번, 이름 등)을 확인합니다.
+3. PIN을 넣고 평가합니다.
+4. 항목별 근거와 다음에 해 볼 것을 읽고, 필요하면 PDF로 저장합니다.
 
-## 목차
+선생님은 `/admin`에서 AI, 모델, 평가 횟수(1번 또는 3번)를 고르고 루브릭을 만듭니다. 주제를 적으면 루브릭 초안을 만들어 줍니다. 처리방침은 `/privacy`에 있습니다.
 
-- [개요](#개요)
-- [주요 기능](#주요-기능)
-- [데모 / 배포 URL](#데모--배포-url)
-- [기술 스택](#기술-스택)
-- [프로젝트 구조](#프로젝트-구조)
-- [로컬 개발 환경 설정](#로컬-개발-환경-설정)
-- [환경 변수 설정](#환경-변수-설정)
-- [평가 흐름](#평가-흐름)
-- [루브릭 시스템](#루브릭-시스템)
-- [배포 가이드](#배포-가이드)
-- [보안](#보안)
-- [라이선스](#라이선스)
+## 짜임
 
----
+| 폴더 | 하는 일 |
+|---|---|
+| `shared/` | 브라우저와 서버가 함께 쓰는 규칙: 가리기, 평가 지시문 빼기, 대화 나누기, 프롬프트, 인용 확인, 루브릭 검증 |
+| `api/` | Vercel 함수. `status`(공개), `login`, `config`(관리자), `evaluate`(PIN), `rubric`(관리자), `health` |
+| `api/_lib/` | 인증, 횟수 제한, 설정 저장, AI 호출, 평가 순서 |
+| `src/` | 화면(React) |
+| `scripts/devApi.js` | 개발용 API. 운영과 같은 처리 함수에 메모리 저장소와 가짜 AI를 끼움 |
+| `scripts/compare/` | 고치기 전과 후를 가상 대화로 재는 스크립트 |
 
-## 개요
+평가는 가리기, 평가 지시문 빼기, 긴 대화 줄이기(학생 말을 먼저 남김), AI 호출(구조화된 출력), 인용 확인, 근거 없는 항목만 다시 묻기 순서로 합니다.
 
-학생들이 AI와 대화하며 프로젝트를 진행하는 과정에서, **"결과물만으로는 보이지 않는 성장 과정"**을 평가하기 위해 만들어졌습니다.
+점수를 내는 규칙은 네 가지입니다.
 
-핵심 철학: **"과정의 증명 (Proof of Process)"**
+- 1점이어도 학생이 실제로 한 말이 근거로 있어야 합니다. 다시 물어도 찾지 못하면 점수를 내지 않습니다.
+- 그 행동을 볼 기회가 대화에 없었으면 낮은 점수 대신 '이 대화로는 알 수 없음'으로 둡니다. 하나라도 있으면 합계를 내지 않습니다.
+- 세 번 평가하면 가운데 점수를 쓰고, 까닭과 근거도 같은 평가의 것을 씁니다. 크게 갈리면 점수를 내지 않습니다.
+- 학생이 덧붙인 설명은 점수와 근거에 쓰지 않습니다.
 
-- 학생이 AI에게 **어떤 질문**을 했는지
-- AI 응답을 **어떻게 개선**했는지
-- 정보를 **비판적으로 검토**했는지
-- 최종적으로 **실제 문제 해결**에 적용했는지
+프롬프트나 루브릭을 고치면 `scripts/compare`의 가상 대화로 고치기 전과 후를 비교합니다. 확인하는 척만 한 대화(mimic), 짧지만 직접 확인한 대화(brief), 볼 기회가 없는 대화(once)처럼 틀리기 쉬운 것이 들어 있습니다. 실제 학생 대화는 넣지 않습니다.
 
-이 모든 과정을 채팅 기록에서 자동으로 분석하고, 교사가 설계한 루브릭에 따라 정량·정성 평가를 수행합니다.
+## 안전 규칙
 
----
+- API 키는 서버 환경변수에만 있습니다. 저장소, 브라우저, 응답에 넣지 않습니다.
+- 대화, 이름, 평가 결과를 서버에 저장하거나 기록하지 않습니다. 오류는 종류만 남깁니다.
+- 필요한 환경변수가 비어 있거나 횟수를 셀 수 없으면 열지 않고 닫습니다.
+- 학생이 쓰는 앱이라 18세 미만 대상 서비스에 쓸 수 없는 Gemini API는 넣지 않습니다.
+- 정보를 다루는 방식을 바꾸면 `src/data/privacyPolicy.json`(처리방침)도 함께 고칩니다. 이 글은 학운위 심의 서류와 같은 원본에서 나옵니다.
 
-## 주요 기능
-
-### 학생용
-
-| 기능 | 설명 |
-|------|------|
-| **AI 채팅 평가** | 채팅 내용을 붙여넣기 또는 파일(.txt, .json, .md, .html, .csv) 업로드하여 평가 |
-| **자기 평가 비교** | AI 평가 전 자기 평가 → AI 평가와 나란히 비교하여 메타인지 향상 |
-| **성장 추적** | 평가 이력을 라인 차트로 시각화, 최고점·평균·변화량·추세 분석 |
-| **역량 분포도** | 레이더 차트로 루브릭 항목별 강약점 시각화 |
-| **근거 기반 피드백** | AI가 채팅 원문을 「」 직접 인용하여 평가 근거 제시 |
-| **PDF 보고서** | 학번·이름 포함 가능한 PDF 다운로드 |
-| **사용 가이드** | AI와 효과적으로 대화하는 방법, 채팅 추출법, 루브릭 이해 안내 |
-
-### 교사용
-
-| 기능 | 설명 |
-|------|------|
-| **루브릭 관리** | 커스텀 루브릭 생성/수정/삭제 (항목별 가중치·5점 척도) |
-| **교과별 템플릿** | 일반 / 글쓰기 / 과학탐구 / 코딩 4종 |
-| **윤리적 활용 확인** | 모든 루브릭의 Pass/Fail 윤리 체크 (자동 배지 표시) |
-| **JSON 불러오기** | 외부에서 설계한 루브릭을 JSON으로 가져오기 |
-| **API 설정** | Gemini / OpenAI / Claude 모델 선택, K-run(다회 평가) 설정 |
-| **앙상블 모드** | 3개 AI 모델을 동시 호출하여 결과 합성 |
-| **PIN 잠금** | 학생에게 API 키를 숨기고 PIN으로 사용 권한 부여 |
-
----
-
-## 데모 / 배포 URL
-
-| 환경 | URL |
-|------|-----|
-| 프로덕션 | Vercel 배포 (자체 도메인 설정 가능) |
-| 로컬 개발 | `http://localhost:5173` |
-
----
-
-## 기술 스택
-
-| 분류 | 기술 | 버전 |
-|------|------|------|
-| **프레임워크** | React + Vite | 19.2 + 7.2 |
-| **라우팅** | React Router | v7 |
-| **상태관리** | React Context | Auth / API / Evaluation 3분할 |
-| **차트** | Chart.js + react-chartjs-2 | 4.5 + 5.3 |
-| **PDF** | html2pdf.js | 0.14 |
-| **AI API** | Gemini, OpenAI, Claude | 클라이언트 + 서버 프록시 |
-| **서버리스** | Vercel Edge Functions | api/ 디렉토리 |
-| **KV 스토어** | Vercel KV (@vercel/kv) | 글로벌 설정 저장 |
-| **클라이언트 저장소** | localStorage | 루브릭, 평가 이력 |
-| **폰트** | Inter + Noto Sans KR | Google Fonts |
-
----
-
-## 프로젝트 구조
-
-```
-proof-of-process/
-├── index.html                       # SPA 진입점 (lang="ko", SEO 메타태그)
-├── package.json                     # 의존성 및 스크립트
-├── vite.config.js                   # Vite 설정 + 로컬 API mock 플러그인
-├── vercel.json                      # Vercel 라우팅 (SPA fallback + API rewrite)
-├── .env.example                     # 환경 변수 템플릿
-├── RUBRIC_GUIDE.md                  # 루브릭 설계 철학 문서
-│
-├── api/                             # Vercel Edge Functions (서버리스)
-│   ├── evaluate.js                  # AI 평가 엔드포인트 (25초 타임아웃)
-│   └── config.js                    # PIN 검증 + 글로벌 설정 API
-│
-└── src/
-    ├── main.jsx                     # React 19 앱 진입점
-    ├── App.jsx                      # Provider 스택 + 라우터
-    ├── constants.js                 # 공통 상수 (등급 색상, 모델 목록, 타임아웃)
-    │
-    ├── context/                     # React Context (3분할)
-    │   ├── AuthContext.jsx          #   관리자 인증 (SHA-256 해싱)
-    │   ├── APIContext.jsx           #   API 설정 (프로바이더, 모델, K-run)
-    │   └── EvaluationContext.jsx    #   루브릭 + 평가 상태
-    │
-    ├── pages/
-    │   ├── Home.jsx                 # 메인 평가 흐름 오케스트레이터
-    │   └── Admin.jsx                # 관리자 설정 (3개 탭)
-    │
-    ├── components/
-    │   ├── ChatInput.jsx            # 채팅 입력 (붙여넣기 / 파일 업로드)
-    │   ├── RubricSelector.jsx       # 루브릭 선택 드롭다운
-    │   ├── RubricEditor.jsx         # 루브릭 편집기
-    │   ├── SelfEvaluation.jsx       # 자기 평가 폼
-    │   ├── StudentGuide.jsx         # 학생 사용 가이드
-    │   ├── ErrorBoundary.jsx        # 에러 경계
-    │   │
-    │   ├── admin/                   # 관리자 탭 컴포넌트
-    │   │   ├── ApiSettingsTab.jsx   #   API 설정 탭
-    │   │   ├── ModelSelector.jsx    #   재사용 모델 선택기
-    │   │   ├── RubricManageTab.jsx  #   루브릭 관리 탭
-    │   │   └── SecurityTab.jsx      #   보안 설정 탭
-    │   │
-    │   └── evaluation/              # 평가 결과 컴포넌트
-    │       ├── EvaluationResult.jsx #   결과 오케스트레이터 (PDF 다운로드 포함)
-    │       ├── ScoreOverview.jsx    #   점수 요약 + 등급 메시지 + 윤리 배지 + 특징
-    │       ├── CriteriaDetail.jsx   #   항목별 평가 (근거 인용 + 점수 배지)
-    │       ├── RadarChart.jsx       #   레이더 차트 + 역량 균형 분석
-    │       └── GrowthChart.jsx      #   성장 추적 라인 차트 + 추세 분석
-    │
-    ├── services/
-    │   ├── evaluator.js             # 평가 오케스트레이터 (K-run, 재시도, 서버 폴백)
-    │   ├── prompts.js               # 평가 프롬프트 빌더
-    │   ├── responseParser.js        # AI 응답 JSON 파싱 + 등급 계산
-    │   ├── synthesis.js             # K-run 결과 합성 (점수 평균, 피드백 결합)
-    │   ├── evaluationHistory.js     # 평가 이력 CRUD (localStorage)
-    │   ├── storage.js               # 저장소 유틸 + SHA-256 비밀번호 해싱
-    │   ├── utils.js                 # fetchWithTimeout (AbortController)
-    │   └── providers/               # AI 프로바이더 구현
-    │       ├── index.js             #   프로바이더 팩토리
-    │       ├── gemini.js            #   Google Gemini API
-    │       ├── openai.js            #   OpenAI GPT API
-    │       └── claude.js            #   Anthropic Claude API
-    │
-    ├── data/
-    │   └── rubricTemplates.js       # 교과별 루브릭 템플릿 4종 (일반/글쓰기/과학/코딩)
-    │
-    └── test/                        # 테스트 인프라
-        ├── setup.js                 # jsdom 환경 설정
-        ├── helpers.jsx              # 렌더 헬퍼
-        └── fixtures/                # 모킹 데이터 (루브릭, 채팅, API 응답)
-```
-
----
-
-## 로컬 개발 환경 설정
-
-### 사전 요구사항
-
-- **Node.js** 18.0 이상 (20.x 권장)
-- **npm** 9.0 이상
-- AI API 키 1개 이상 (Gemini, OpenAI, Claude 중 택)
-
-### 1단계: 저장소 클론
-
-```bash
-git clone https://github.com/greatsong/proof-of-process.git
-cd proof-of-process
-```
-
-### 2단계: 의존성 설치
+## 개발
 
 ```bash
 npm install
-```
-
-### 3단계: 환경 변수 설정
-
-```bash
-cp .env.example .env
-```
-
-`.env` 파일을 열어 필요한 값을 설정합니다:
-
-```env
-# === 서버사이드 (Vercel Edge Functions / 로컬에서는 미사용) ===
-# AI 평가용 API 키 — 사용할 프로바이더의 키만 입력하면 됩니다
-GEMINI_API_KEY=your_gemini_api_key
-CLAUDE_API_KEY=your_claude_api_key
-OPENAI_API_KEY=your_openai_api_key
-
-# PIN 잠금 — 학생이 PIN 입력 시 서버 키 사용 권한 부여
-SECRET_API_PIN=your_secret_pin
-
-# === 클라이언트사이드 (Vite — VITE_ 접두사) ===
-# 관리자 비밀번호 초기값 (첫 로그인 시 사용, 이후 변경 가능)
-VITE_ADMIN_PASSWORD=your_admin_password
-```
-
-> **참고**: 로컬 개발 시에는 관리자 페이지(`/admin`)에서 직접 API 키를 입력할 수 있습니다. 서버사이드 환경 변수는 Vercel 배포 시에만 필요합니다.
-
-### 4단계: 개발 서버 실행
-
-```bash
-npm run dev
-```
-
-브라우저에서 `http://localhost:5173`으로 접속합니다.
-
-### 5단계: API 키 설정 (브라우저에서)
-
-1. 우측 상단 **관리자** 클릭
-2. 비밀번호 입력 (`.env`에서 설정한 `VITE_ADMIN_PASSWORD`)
-3. **API 설정** 탭에서:
-   - AI 프로바이더 선택 (Gemini / OpenAI / Claude)
-   - 해당 프로바이더의 API 키 입력
-   - 모델 선택 (각 프로바이더별 추천 모델 제공)
-   - K-run 횟수 설정 (1회 = 빠름, 3회 = 정확)
-
-### 로컬 개발 시 제한 사항
-
-| 기능 | 로컬 | Vercel 배포 |
-|------|------|-------------|
-| 채팅 붙여넣기 평가 | O | O |
-| 파일 업로드 평가 | O | O |
-| ChatGPT 링크 파싱 | X | O |
-| 서버사이드 API 키 | X | O |
-| PIN 잠금 | X | O |
-| Vercel KV (글로벌 설정) | X | O |
-
-> 로컬에서는 **관리자 페이지에서 직접 입력한 API 키**가 브라우저의 localStorage에 저장되어 사용됩니다. 서버 프록시 없이 클라이언트에서 직접 AI API를 호출합니다.
-
----
-
-## 환경 변수 설정
-
-### 환경 변수 상세
-
-| 변수명 | 위치 | 필수 | 설명 |
-|--------|------|------|------|
-| `GEMINI_API_KEY` | 서버 | 선택 | Google AI Studio에서 발급 |
-| `OPENAI_API_KEY` | 서버 | 선택 | OpenAI Platform에서 발급 |
-| `CLAUDE_API_KEY` | 서버 | 선택 | Anthropic Console에서 발급 |
-| `SECRET_API_PIN` | 서버 | 선택 | 학생 PIN 잠금용 (4자리 숫자 권장) |
-| `VITE_ADMIN_PASSWORD` | 클라이언트 | 선택 | 관리자 페이지 초기 비밀번호 |
-
-### API 키 발급 방법
-
-| 프로바이더 | 발급 링크 | 무료 티어 |
-|-----------|----------|-----------|
-| **Google Gemini** | [Google AI Studio](https://aistudio.google.com/apikey) | O (분당 15회) |
-| **OpenAI** | [OpenAI Platform](https://platform.openai.com/api-keys) | X (유료) |
-| **Anthropic Claude** | [Anthropic Console](https://console.anthropic.com/) | X (유료) |
-
-> 교육용으로 사용 시 **Gemini**가 무료 티어를 제공하므로 가장 접근성이 좋습니다.
-
----
-
-## 평가 흐름
-
-```
-┌─────────────────────────────────────────────────────┐
-│  1. 입력 단계                                        │
-│  ┌──────────┐  ┌──────────┐  ┌──────────────────┐   │
-│  │ 루브릭   │  │ 채팅 입력 │  │ 자기 평가 (선택) │   │
-│  │ 선택     │  │ 붙여넣기/ │  │ 항목별 자기 점수 │   │
-│  │          │  │ 파일 업로드│  │ + 이유 작성     │   │
-│  └────┬─────┘  └─────┬─────┘  └────────┬─────────┘   │
-│       └──────────────┼─────────────────┘             │
-└──────────────────────┼───────────────────────────────┘
-                       ▼
-┌──────────────────────────────────────────────────────┐
-│  2. AI 평가 처리                                      │
-│                                                       │
-│  prompts.js → 루브릭 + 채팅 + 성찰 결합               │
-│       ▼                                               │
-│  evaluator.js → 프로바이더 호출                        │
-│   ├── 단일 모델: Gemini / OpenAI / Claude              │
-│   ├── K-run: 같은 모델 N번 병렬 호출 → 점수 평균       │
-│   └── 앙상블: 3개 모델 동시 호출 → 결과 합성           │
-│       ▼                                               │
-│  responseParser.js → JSON 파싱 + 등급 계산             │
-└──────────────────────┬───────────────────────────────┘
-                       ▼
-┌──────────────────────────────────────────────────────┐
-│  3. 결과 표시                                         │
-│                                                       │
-│  ScoreOverview  → 종합 점수 + 등급 + 학습 모드 배지    │
-│  RadarChart     → 역량 분포 레이더 차트 + 균형 분석    │
-│  CriteriaDetail → 항목별 점수 바 + 근거 인용 + 개선 팁 │
-│  GrowthChart    → 성장 추적 라인 차트 + 추세 분석      │
-│                                                       │
-│  [자기 평가 vs AI 평가 비교] (자기 평가 시)            │
-│  [PDF 다운로드]                                       │
-└──────────────────────────────────────────────────────┘
-```
-
-### 등급 체계
-
-| 점수 | 등급 | 메시지 |
-|------|------|--------|
-| 95+ | A+ | 탁월한 AI 활용 역량을 보여주었습니다! |
-| 90+ | A | 우수한 역량입니다! |
-| 85+ | B+ | 잘하고 있어요! |
-| 80+ | B | 양호한 수준이에요 |
-| 75+ | C+ | 성장 가능성이 있어요! |
-| 70+ | C | 기초를 다지는 단계예요 |
-| 60+ | D | 더 많은 연습이 필요해요 |
-| 60 미만 | F | 다시 도전해보세요! |
-
-### 항목별 수준 배지
-
-| 달성률 | 배지 | 색상 |
-|--------|------|------|
-| 90%+ | 우수 | 초록 |
-| 70%+ | 양호 | 보라 |
-| 50%+ | 보통 | 노랑 |
-| 30%+ | 미흡 | 빨강 |
-| 30% 미만 | 부족 | 진빨강 |
-
----
-
-## 루브릭 시스템
-
-### 기본 제공 템플릿 (4종)
-
-| 템플릿 | 평가 항목 | 용도 |
-|--------|----------|------|
-| **일반** | 질문의 명확성(20%), 반복적 개선(25%), 비판적 사고(25%), 실제 적용(30%) | 범교과 AI 활용 |
-| **글쓰기** | 주제 설정 과정, 자료 조사 활용, 구조/논리 개선, 표현 다듬기, 최종 점검 | 국어/사회 교과 |
-| **과학탐구** | 탐구 설계, 데이터 분석, 과학적 검증, 결론 도출, 한계 인식 | 과학 교과 |
-| **코딩** | 문제 분석, 알고리즘 설계, 코드 구현, 디버깅 과정, 코드 개선 | 정보/SW 교과 |
-
-### 윤리적 활용 확인 (Pass/Fail)
-
-모든 루브릭에 자동 **윤리 체크**가 포함됩니다:
-- 기본값: **Pass** (특별한 이슈가 없으면 통과)
-- **Fail 기준**: AI 생성물을 자기 것처럼 제출 / 유해 콘텐츠 생성 시도 / 타인 과제 대리 수행
-- UI에 초록(Pass) 또는 빨강(Fail) 배지로 표시
-- 감점이 아니라 교사와 함께 짚어볼 지점을 표시하는 용도
-
-### 커스텀 루브릭 JSON 형식
-
-```json
-{
-  "name": "나의 루브릭",
-  "description": "설명",
-  "criteria": [
-    {
-      "name": "항목명",
-      "weight": 25,
-      "levels": {
-        "5": "매우 우수 — 구체적 설명",
-        "4": "우수 — 구체적 설명",
-        "3": "보통 — 구체적 설명",
-        "2": "미흡 — 구체적 설명",
-        "1": "부족 — 구체적 설명"
-      }
-    }
-  ]
-}
-```
-
-> 모든 항목의 `weight` 합은 100이어야 합니다.
-
----
-
-## 배포 가이드
-
-### Vercel 배포 (권장)
-
-#### 방법 1: Git 연동 (자동 배포)
-
-1. GitHub에 저장소를 push
-2. [Vercel](https://vercel.com)에서 **New Project** → GitHub 저장소 연결
-3. **Framework Preset**: `Vite` 자동 감지
-4. **Environment Variables**에 다음 추가:
-   - `GEMINI_API_KEY`
-   - `OPENAI_API_KEY` (선택)
-   - `CLAUDE_API_KEY` (선택)
-   - `SECRET_API_PIN`
-5. **Deploy** 클릭
-
-> 이후 `main` 브랜치에 push하면 자동 배포됩니다.
-
-#### 방법 2: Vercel CLI
-
-```bash
-# Vercel CLI 설치
-npm i -g vercel
-
-# 배포
-vercel
-
-# 프로덕션 배포
-vercel --prod
-```
-
-### 배포 시 동작하는 서버리스 함수
-
-| 엔드포인트 | 파일 | 역할 |
-|-----------|------|------|
-| `POST /api/evaluate` | `api/evaluate.js` | AI 평가 수행 (25초 타임아웃) |
-| `GET/POST /api/config` | `api/config.js` | PIN 검증 + 글로벌 설정 관리 |
-
-### 정적 호스팅 (서버리스 없이)
-
-서버리스 함수 없이 정적 사이트로만 배포할 수도 있습니다:
-
-```bash
-npm run build
-# dist/ 폴더를 정적 호스팅 서비스에 업로드
-# (Netlify, GitHub Pages, S3 등)
-```
-
-> 이 경우 서버 프록시, PIN 잠금, 링크 파싱 기능은 사용할 수 없습니다.
-> 사용자가 관리자 페이지에서 직접 API 키를 입력하여 클라이언트에서 직접 호출하는 방식으로 동작합니다.
-
----
-
-## 보안
-
-| 영역 | 구현 방식 |
-|------|----------|
-| **관리자 비밀번호** | SHA-256 해싱 저장 (Web Crypto API), 기존 평문 자동 마이그레이션 |
-| **API 키** | 서버사이드 환경 변수에만 저장, 클라이언트 번들에 미포함 |
-| **API 호출** | AbortController 기반 30초 타임아웃 |
-| **에러 처리** | React Error Boundary로 런타임 에러 격리 |
-| **학생 데이터** | 브라우저 localStorage에만 저장, 서버 전송 없음 |
-| **PIN 잠금** | 서버사이드 PIN 검증으로 API 키 접근 제어 |
-
----
-
-## 테스트
-
-Vitest 기반 테스트 인프라가 구축되어 있습니다. (194개 테스트, 17개 파일)
-
-```bash
-# 전체 테스트 실행
-npm test
-
-# 단일 실행 (CI용)
+npm run dev        # 가짜 AI로 전체 흐름 확인. PIN과 관리자 비밀번호는 scripts/devApi.js에 있음
 npm run test:run
-
-# 커버리지 리포트
-npm run test:coverage
+npm run lint
+npm run build
+npm run preview    # 빌드한 앱을 운영과 같은 보안 헤더로 확인
 ```
 
-### 테스트 구성
+## 배포
 
-| 영역 | 파일 수 | 주요 검증 |
-|------|---------|----------|
-| **서비스 로직** | 13개 | 프롬프트 빌더, 응답 파서, 히스토리, 프로바이더 |
-| **컴포넌트** | 2개 | ChatInput, ErrorBoundary |
-| **상수/유틸** | 1개 | 등급 계산, 색상 매핑 |
-| **Live API** | 1개 | 실제 Claude API 호출, 고/저 품질 채팅 평가 |
+`.env.example`의 값을 Vercel 프로젝트에 넣고 Vercel KV를 연결한 뒤 `npm run deploy`를 실행합니다. 처음 배포한 뒤에는 `/admin`에서 설정을 한 번 저장해야 예전 설정 칸이 지워집니다.
 
-> Live API 테스트(`liveEvaluation.test.js`)는 실제 API 키가 필요합니다.
-
----
-
-## NPM 스크립트
-
-| 명령어 | 설명 |
-|--------|------|
-| `npm run dev` | 개발 서버 실행 (HMR, http://localhost:5173) |
-| `npm run build` | 프로덕션 빌드 (dist/ 출력) |
-| `npm run preview` | 빌드 결과 로컬 미리보기 |
-| `npm run lint` | ESLint 코드 검사 |
-| `npm test` | Vitest 워치 모드 테스트 |
-| `npm run test:run` | 전체 테스트 단일 실행 |
-| `npm run test:coverage` | 커버리지 리포트 생성 |
-
----
-
-## 라이선스
-
-MIT License
-
----
-
-> **"AI를 얼마나 잘 썼는가"가 아니라 "AI와 함께 얼마나 깊이 고민했는가"를 평가합니다.**
+루브릭 설계 생각은 [RUBRIC_GUIDE.md](RUBRIC_GUIDE.md)에 있습니다.

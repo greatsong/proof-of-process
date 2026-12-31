@@ -94,7 +94,8 @@ export async function verifyToken(token, secret) {
         throw new Error('Invalid token payload')
     }
 
-    if (typeof payload.exp === 'number' && payload.exp < Math.floor(Date.now() / 1000)) {
+    // 만료 시각이 없는 토큰은 받지 않는다.
+    if (!Number.isFinite(payload.exp) || payload.exp < Math.floor(Date.now() / 1000)) {
         throw new Error('Token expired')
     }
     return payload

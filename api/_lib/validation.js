@@ -1,86 +1,43 @@
 /**
- * /api/evaluate 요청 스키마 검증.
- * LLM 호출 전 비용 발생 가능 입력은 모두 여기서 차단.
+ * /api/evaluate 요청 검증. AI를 부르기 전에 걸러 비용이 새지 않게 한다.
  */
+import { sanitizeRubric } from '../../shared/rubric.js'
+import { parseNames } from '../../shared/privacy.js'
+import { MIN_CHAT_LEN, MAX_CHAT_LEN, MAX_REFLECTION_LEN } from '../../shared/limits.js'
 
-export const MIN_PROMPT_LEN = 50
-export const MAX_PROMPT_LEN = 200_000
+export { MIN_CHAT_LEN, MAX_CHAT_LEN, MAX_REFLECTION_LEN }
 
-export const MODEL_ALLOWLIST = {
-    gemini: [
-        'gemini-3.5-flash',
-        'gemini-2.5-pro',
-        'gemini-2.5-flash',
-    ],
-    openai: [
-        'gpt-4o',
-        'gpt-4o-mini',
-        'gpt-4-turbo',
-        'gpt-4',
-        'gpt-3.5-turbo',
-        'o1-preview',
-        'o3-mini',
-    ],
-    claude: [
-        'claude-opus-4-8',
-        'claude-opus-4-7',
-        'claude-sonnet-4-6',
-        'claude-haiku-4-5-20251001',
-        'claude-3-5-sonnet-20241022',
-        'claude-3-5-haiku-20241022',
-        'claude-3-opus-20240229',
-    ],
-    ensemble: [],
-}
-
-export const ALLOWED_PROVIDERS = Object.keys(MODEL_ALLOWLIST)
-
-function fail(status, error) {
-    return { ok: false, status, error }
-}
+const fail = error => ({ ok: false, status: 400, error })
 
 /**
  * @param {unknown} body
- * @returns {{ok:true,data:{prompt:string,provider:string,model:string|undefined,apiKeys:object|undefined,apiKey:string|undefined}}|{ok:false,status:number,error:string}}
+ * @param {{ rubrics: object[], allowCustomRubric: boolean }} context
+ *   학생은 선생님이 올린 루브릭만 고를 수 있고, 관리자만 새 루브릭을 시험해 볼 수 있다.
  */
-export function validateEvaluateRequest(body) {
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-        return fail(400, '요청 본문이 올바른 JSON 객체가 아닙니다.')
+export function validateEvaluateRequest(body, { rubrics, allowCustomRubric = false }) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return fail('요청 형식이 올바르지 않습니다.')
+
+    const { chatContent, reflection = '', names = [], rubricId, rubric } = body
+    if (typeof chatContent !== 'string' || chatContent.trim().length === 0) return fail('평가할 대화를 넣어 주세요.')
+    if (chatContent.trim().length < MIN_CHAT_LEN) return fail(`대화가 너무 짧습니다. ${MIN_CHAT_LEN}자 이상 넣어 주세요.`)
+    if (chatContent.length > MAX_CHAT_LEN) {
+        return fail(`대화가 너무 깁니다. ${MAX_CHAT_LEN.toLocaleString('ko-KR')}자까지 넣을 수 있습니다.`)
+    }
+    if (typeof reflection !== 'string' || reflection.length > MAX_REFLECTION_LEN) {
+        return fail(`덧붙인 설명은 ${MAX_REFLECTION_LEN.toLocaleString('ko-KR')}자까지 쓸 수 있습니다.`)
+    }
+    if (!Array.isArray(names) && typeof names !== 'string') return fail('가릴 이름 형식이 올바르지 않습니다.')
+
+    let chosen
+    if (rubric !== undefined) {
+        if (!allowCustomRubric) return fail('선생님이 올린 루브릭만 쓸 수 있습니다.')
+        const checked = sanitizeRubric(rubric)
+        if (!checked.ok) return fail(checked.error)
+        chosen = checked.rubric
+    } else {
+        chosen = rubrics.find(r => r.id === rubricId)
+        if (!chosen) return fail('루브릭을 찾지 못했습니다. 화면을 새로 고친 뒤 다시 골라 주세요.')
     }
 
-    const { prompt, provider, model, apiKey, apiKeys } = body
-
-    if (typeof prompt !== 'string' || prompt.trim().length === 0) {
-        return fail(400, 'prompt는 비어있지 않은 문자열이어야 합니다.')
-    }
-    if (prompt.length < MIN_PROMPT_LEN) {
-        return fail(400, `prompt가 너무 짧습니다. (최소 ${MIN_PROMPT_LEN}자, 현재 ${prompt.length}자)`)
-    }
-    if (prompt.length > MAX_PROMPT_LEN) {
-        return fail(400, `prompt가 너무 깁니다. (최대 ${MAX_PROMPT_LEN}자, 현재 ${prompt.length}자)`)
-    }
-
-    const resolvedProvider = provider ?? 'gemini'
-    if (!ALLOWED_PROVIDERS.includes(resolvedProvider)) {
-        return fail(400, `허용되지 않는 provider입니다: ${resolvedProvider}. 허용: ${ALLOWED_PROVIDERS.join(', ')}`)
-    }
-
-    // ensemble은 모델 미지정 OK
-    if (resolvedProvider !== 'ensemble' && model !== undefined && model !== null && model !== '') {
-        const allowedModels = MODEL_ALLOWLIST[resolvedProvider]
-        if (!allowedModels.includes(model)) {
-            return fail(400, `${resolvedProvider} provider에서 허용되지 않는 model입니다: ${model}`)
-        }
-    }
-
-    return {
-        ok: true,
-        data: {
-            prompt,
-            provider: resolvedProvider,
-            model: model || undefined,
-            apiKey: typeof apiKey === 'string' ? apiKey : undefined,
-            apiKeys: apiKeys && typeof apiKeys === 'object' ? apiKeys : undefined,
-        },
-    }
+    return { ok: true, data: { chatContent, reflection, names: parseNames(names), rubric: chosen } }
 }

@@ -1,266 +1,200 @@
 /**
  * 교과별 루브릭 템플릿
  *
- * 각 템플릿은 특정 교과/활동에 맞춘 AI 채팅 평가 기준을 제공합니다.
+ * 수준 설명은 모두 대화에서 볼 수 있는 행동으로 쓴다. 볼 기회가 없을 수 있는 항목은 설명에 그때를 적는다.
  */
-
-// ─── 공통 윤리 체크 (P/F) — 모든 루브릭에서 사용 ───
-const COMMON_ETHICS_CHECK = {
-    type: 'pass_fail',
-    defaultResult: 'pass',
-    description: 'AI 활용의 윤리적 측면 확인 (특별한 이슈가 없으면 Pass). 감점이 아니라 교사와 함께 짚어볼 지점을 표시하는 용도입니다.',
-    failCriteria: [
-        'AI 생성물을 자기 것처럼 그대로 제출',
-        '유해하거나 부적절한 콘텐츠 생성 시도',
-        '타인의 과제를 대리 수행하기 위한 사용'
-    ]
-}
+import { DEFAULT_RUBRIC, ETHICS_CHECK } from '../../shared/rubric.js'
 
 export const RUBRIC_TEMPLATES = [
     {
+        ...DEFAULT_RUBRIC,
         id: 'template_general',
-        name: '일반 AI 활용 역량 평가',
-        description: '범교과적으로 사용할 수 있는 기본 AI 채팅 활용 평가 루브릭',
+        name: 'AI와 함께 생각하고 확인하기',
         icon: '🤖',
-        ethicsCheck: COMMON_ETHICS_CHECK,
-        criteria: [
-            {
-                id: 'clarity',
-                name: '질문의 명확성',
-                description: '프롬프트가 명확하고 구체적인가',
-                weight: 20,
-                levels: [
-                    { score: 5, description: '매우 명확하고 구체적이며 맥락 정보가 충분함' },
-                    { score: 4, description: '대체로 명확하고 이해 가능함' },
-                    { score: 3, description: '기본적인 의도는 파악 가능하나 모호한 부분 있음' },
-                    { score: 2, description: '불분명하여 해석이 필요함' },
-                    { score: 1, description: '매우 모호하고 불분명함' }
-                ]
-            },
-            {
-                id: 'iteration',
-                name: '반복적 개선',
-                description: 'AI 응답을 바탕으로 질문을 개선하고 발전시켰는가',
-                weight: 25,
-                levels: [
-                    { score: 5, description: '응답을 분석하고 체계적으로 질문을 발전시킴' },
-                    { score: 4, description: '응답을 참고하여 후속 질문을 개선함' },
-                    { score: 3, description: '일부 개선 시도가 있음' },
-                    { score: 2, description: '개선 시도가 미흡함' },
-                    { score: 1, description: '반복적 개선이 없음' }
-                ]
-            },
-            {
-                id: 'critical',
-                name: '비판적 사고',
-                description: 'AI 응답을 비판적으로 검토하고 검증했는가',
-                weight: 25,
-                levels: [
-                    { score: 5, description: 'AI 응답의 한계를 인식하고 검증/수정함' },
-                    { score: 4, description: '응답의 정확성을 확인하려는 시도가 있음' },
-                    { score: 3, description: '일부 의문을 제기함' },
-                    { score: 2, description: '대부분 무비판적으로 수용' },
-                    { score: 1, description: 'AI 답을 확인·검증하는 시도가 아직 나타나지 않음' }
-                ]
-            },
-            {
-                id: 'application',
-                name: '실제 적용',
-                description: 'AI의 도움을 실제 문제 해결에 효과적으로 적용했는가',
-                weight: 30,
-                levels: [
-                    { score: 5, description: 'AI 결과를 자기 맥락에 맞게 변형하여 문제를 해결함' },
-                    { score: 4, description: 'AI 결과를 참고하여 문제 해결에 활용함' },
-                    { score: 3, description: 'AI 결과를 일부 가져다 쓰지만 자기 상황에 맞추지 않음' },
-                    { score: 2, description: 'AI에게 답만 구하고 적용 과정이 없음' },
-                    { score: 1, description: '실제 문제와 연결하려는 시도가 없음' }
-                ]
-            }
-        ]
     },
     {
         id: 'template_writing',
-        name: '글쓰기/국어 AI 활용 평가',
-        description: '국어, 영어, 사회 등 글쓰기 과제에서의 AI 활용 능력 평가',
+        name: '글쓰기에서 AI 쓰기',
+        description: '국어, 영어, 사회 글쓰기에서 AI와 나눈 대화를 봅니다',
         icon: '✍️',
-        ethicsCheck: COMMON_ETHICS_CHECK,
+        ethicsCheck: ETHICS_CHECK,
         criteria: [
             {
                 id: 'topic_development',
-                name: '주제 탐색 및 발전',
-                description: 'AI와의 대화를 통해 글의 주제를 탐색하고 발전시켰는가',
+                name: '주제 좁히고 넓히기',
+                description: 'AI와 이야기하며 글감을 스스로 좁히거나 다른 쪽에서 살폈는가',
                 weight: 25,
                 levels: [
-                    { score: 5, description: '다양한 각도에서 주제를 탐색하고, AI 응답을 바탕으로 독창적 관점을 도출함' },
-                    { score: 4, description: '주제를 여러 방향으로 탐색하고 발전시킴' },
-                    { score: 3, description: '기본적인 주제 탐색이 있으나 깊이가 부족함' },
-                    { score: 2, description: '단순 질문에 그침, 주제 발전이 미흡함' },
-                    { score: 1, description: '주제 탐색 없이 AI에게 글 작성을 직접 요청함' }
-                ]
+                    { score: 5, description: '서로 다른 관점을 비교한 뒤, 하나를 고른 까닭과 내 관점을 말한다' },
+                    { score: 4, description: 'AI가 말하지 않은 관점이나 내 경험을 더해 주제를 바꾸거나 좁힌다' },
+                    { score: 3, description: 'AI가 낸 글감 가운데 하나를 짚어 더 묻는다' },
+                    { score: 2, description: '글감을 달라고만 하고 받은 것을 그대로 고른다' },
+                    { score: 1, description: '글감을 정하는 말 없이 글을 써 달라고 한다' },
+                ],
             },
             {
                 id: 'own_voice',
-                name: '자기 목소리 유지',
-                description: 'AI 도움을 받되 자신만의 관점과 문체를 유지했는가',
+                name: '내 생각과 문장 넣기',
+                description: '내 의견, 경험, 문장을 대화에 넣었는가. 완성한 글은 보지 않으니 대화에 드러난 것만 봅니다.',
                 weight: 30,
                 levels: [
-                    { score: 5, description: 'AI를 참고 자료로 활용하면서 자신의 관점과 문체를 명확히 유지함' },
-                    { score: 4, description: '자신의 관점이 드러나며, AI 내용을 재구성하여 사용함' },
-                    { score: 3, description: '일부 자기 의견이 있으나 AI 의존도가 높음' },
-                    { score: 2, description: 'AI가 쓴 문장을 거의 수정 없이 사용함(자기 관점·표현으로 바꾼 흔적은 아직 적음)' },
-                    { score: 1, description: '완전히 AI에 의존하여 자기 목소리가 없음' }
-                ]
+                    { score: 5, description: '내가 쓴 글과 AI의 제안을 비교해, 지킬 문장과 바꿀 문장을 까닭과 함께 정한다' },
+                    { score: 4, description: '내가 쓴 문장이나 문단을 보여 주고 어디를 봐 달라고 짚는다' },
+                    { score: 3, description: '내 의견이나 경험을 말하고 글에 넣어 달라고 한다' },
+                    { score: 2, description: '의견 없이 말투나 분량만 정해 준다' },
+                    { score: 1, description: '생각이나 느낀 점까지 AI에게 만들어 달라고 한다' },
+                ],
             },
             {
                 id: 'revision_process',
-                name: '수정 및 개선 과정',
-                description: 'AI 피드백을 활용하여 글을 수정하고 개선하는 과정이 있었는가',
+                name: '의견 듣고 고치기',
+                description: 'AI의 의견을 듣고 글을 고쳤는가. 글을 고치는 단계가 대화에 없었으면 알 수 없음으로 둡니다.',
                 weight: 25,
                 levels: [
-                    { score: 5, description: 'AI에게 구체적 피드백을 요청하고, 이를 반영하여 체계적으로 수정함' },
-                    { score: 4, description: 'AI 피드백을 참고하여 수정한 흔적이 있음' },
-                    { score: 3, description: '일부 수정 시도가 있으나 체계적이지 않음' },
-                    { score: 2, description: '수정 과정이 거의 없음' },
-                    { score: 1, description: '한 번에 완성본을 요청함' }
-                ]
+                    { score: 5, description: '4점의 행동을 한 뒤, 고친 글이 나아졌는지 다시 살펴 말한다' },
+                    { score: 4, description: '의견 가운데 받아들일 것과 받아들이지 않을 것을 가려 직접 고친다' },
+                    { score: 3, description: '어느 부분을 왜 고칠지 짚어 묻는다' },
+                    { score: 2, description: '고칠 곳을 짚지 않고 더 좋게 고쳐 달라고 한다' },
+                    { score: 1, description: '의견을 받고도 살피는 말 없이 완성본을 달라고 한다' },
+                ],
             },
             {
                 id: 'source_verification',
-                name: '자료 검증 및 인용',
-                description: 'AI가 제공한 정보나 자료를 검증하고 적절히 인용했는가',
+                name: '자료 확인하기',
+                description: 'AI가 말한 사실과 인용을 확인했는가. 확인할 사실이 없었으면 알 수 없음으로 둡니다. 다른 AI에게 물은 것은 직접 확인이 아닙니다.',
                 weight: 20,
                 levels: [
-                    { score: 5, description: 'AI 정보의 정확성을 검증하고, 출처를 확인하여 적절히 인용함' },
-                    { score: 4, description: '주요 정보를 검증하려는 시도가 있음' },
-                    { score: 3, description: '일부 확인하였으나 체계적이지 않음' },
-                    { score: 2, description: 'AI 정보가 맞는지 의심하지 않고 그대로 사용함' },
-                    { score: 1, description: 'AI 정보의 정확성을 확인하는 과정 없이 그대로 인용함' }
-                ]
-            }
-        ]
+                    { score: 5, description: '직접 확인한 결과를 AI의 말과 비교해 쓸 것과 뺄 것을 정한다' },
+                    { score: 4, description: '원래 자료를 직접 찾아보고 무엇에서 무엇을 확인했는지 말한다' },
+                    { score: 3, description: '의심되는 곳을 짚어 까닭을 말하거나, 어디서 확인할지 말한다' },
+                    { score: 2, description: '출처가 어디인지, 맞는지 AI에게 묻기만 한다' },
+                    { score: 1, description: '사실이나 인용을 확인하는 말 없이 글에 넣는다' },
+                ],
+            },
+        ],
     },
     {
         id: 'template_science',
-        name: '과학 탐구 AI 활용 평가',
-        description: '과학 실험 설계, 데이터 분석, 탐구 보고서 작성 시 AI 활용 평가',
+        name: '과학 탐구에서 AI 쓰기',
+        description: '실험 설계, 자료 분석, 보고서 쓰기에서 AI와 나눈 대화를 봅니다',
         icon: '🔬',
-        ethicsCheck: COMMON_ETHICS_CHECK,
+        ethicsCheck: ETHICS_CHECK,
         criteria: [
             {
                 id: 'hypothesis',
-                name: '가설 설정 및 실험 설계',
-                description: 'AI를 활용하여 가설을 정교하게 다듬고 실험을 설계했는가',
+                name: '가설과 실험 정하기',
+                description: '가설과 실험 방법을 스스로 생각하고 다듬었는가',
                 weight: 25,
                 levels: [
-                    { score: 5, description: 'AI와 대화하며 가설을 반복적으로 개선하고, 변인 통제를 포함한 실험 설계를 구체화함' },
-                    { score: 4, description: '가설 개선과 실험 설계에 AI를 효과적으로 활용함' },
-                    { score: 3, description: '기본적인 가설 설정에 AI를 활용하였으나 깊이가 부족함' },
-                    { score: 2, description: 'AI에게 직접 가설과 실험을 요청함' },
-                    { score: 1, description: '탐구 과정 없이 결론만 요청함' }
-                ]
+                    { score: 5, description: '4점의 행동에 더해, 결과가 어떻게 나오면 가설이 틀린 것인지 말한다' },
+                    { score: 4, description: '내 가설을 말하고, 바꿀 조건과 같게 둘 조건을 정한다' },
+                    { score: 3, description: '내 가설이나 실험 방법을 말하고 고칠 점을 묻는다' },
+                    { score: 2, description: '주제만 주고 가설이나 실험 방법을 만들어 달라고 한다' },
+                    { score: 1, description: '탐구 방법에 대한 말 없이 결론만 달라고 한다' },
+                ],
             },
             {
                 id: 'data_analysis',
-                name: '데이터 분석 활용',
-                description: 'AI를 데이터 해석과 분석에 적절히 활용했는가',
+                name: '자료 살피기',
+                description: '실험이나 조사 자료를 스스로 살폈는가. 자료를 다루는 단계가 대화에 없었으면 알 수 없음으로 둡니다.',
                 weight: 25,
                 levels: [
-                    { score: 5, description: '자신의 데이터를 AI에 제공하여 다양한 분석 방법을 탐색하고, 결과를 비판적으로 해석함' },
-                    { score: 4, description: '데이터 분석에 AI를 활용하고 결과를 이해하여 설명함' },
-                    { score: 3, description: '기본적 분석에 AI를 사용했으나 해석은 부족함' },
-                    { score: 2, description: '분석을 AI에 전적으로 의존함' },
-                    { score: 1, description: '데이터를 살펴보지 않고 결론만 요청함' }
-                ]
+                    { score: 5, description: '4점의 행동에 더해, 튀는 값이나 적은 자료처럼 결과를 다르게 볼 수 있는 까닭을 말한다' },
+                    { score: 4, description: '직접 계산하거나 그린 결과를 말하고, 거기서 읽은 것을 설명한다' },
+                    { score: 3, description: '내 자료를 보여 주고 특정한 값이나 분석 방법을 묻는다' },
+                    { score: 2, description: '자료를 주고 분석해 달라고만 한다' },
+                    { score: 1, description: '자료를 보여 주거나 살피는 말 없이 결론을 달라고 한다' },
+                ],
             },
             {
                 id: 'scientific_reasoning',
-                name: '과학적 추론',
-                description: 'AI 응답에 대해 과학적 근거를 바탕으로 평가하고 추론했는가',
+                name: '근거로 따지기',
+                description: 'AI의 설명을 과학적 근거로 따져 보았는가. 다른 AI에게 물은 것은 직접 확인이 아닙니다.',
                 weight: 30,
                 levels: [
-                    { score: 5, description: 'AI 설명의 과학적 타당성을 검토하고, 추가 근거를 요청하며 논리적으로 추론함' },
-                    { score: 4, description: 'AI 설명을 과학적으로 검토하려는 시도가 있음' },
-                    { score: 3, description: '일부 과학적 질문을 하였으나 체계적이지 않음' },
-                    { score: 2, description: '과학적 검증 없이 AI 설명을 수용함' },
-                    { score: 1, description: 'AI 설명의 근거를 따져보는 질문이 아직 나타나지 않음' }
-                ]
+                    { score: 5, description: '자료, 계산, 실험으로 확인한 결과를 AI의 설명과 비교해 어디까지 믿을 수 있는지 말한다' },
+                    { score: 4, description: '배운 원리나 내 자료를 들어 AI의 설명이 맞거나 틀린 까닭을 말한다' },
+                    { score: 3, description: '설명에서 이상한 곳을 짚거나 까닭을 묻는다' },
+                    { score: 2, description: '맞는지, 출처가 어디인지 묻기만 한다' },
+                    { score: 1, description: '설명을 살피는 말 없이 받아들인다' },
+                ],
             },
             {
                 id: 'report_quality',
-                name: '보고서 작성 활용',
-                description: '탐구 보고서 작성 시 AI를 보조 도구로 적절히 활용했는가',
+                name: '보고서에 내 탐구 담기',
+                description: '보고서를 쓰며 내가 한 탐구를 중심에 두었는가. 보고서를 쓰는 단계가 대화에 없었으면 알 수 없음으로 둡니다.',
                 weight: 20,
                 levels: [
-                    { score: 5, description: 'AI를 구조화, 표현 개선, 용어 확인 등에 활용하면서 자신의 탐구 과정을 충실히 기록함' },
-                    { score: 4, description: '보고서 개선에 AI를 활용하되 자기 탐구 내용이 중심임' },
-                    { score: 3, description: '보고서 일부를 AI가 생성하였으나 자기 내용도 포함됨' },
-                    { score: 2, description: '보고서 대부분을 AI가 작성함' },
-                    { score: 1, description: '보고서 전체를 AI에게 작성 요청함' }
-                ]
-            }
-        ]
+                    { score: 5, description: 'AI의 제안과 내가 한 탐구를 비교해, 실제로 한 것만 남기고 한계까지 적는다' },
+                    { score: 4, description: '내가 쓴 글을 보여 주고 근거가 약한 곳을 짚어 고친다' },
+                    { score: 3, description: '내가 한 과정과 결과를 알려 주고 정리하는 방법을 묻는다' },
+                    { score: 2, description: '결과만 주고 보고서를 써 달라고 한다' },
+                    { score: 1, description: '하지 않은 과정이나 결과까지 만들어 달라고 한다' },
+                ],
+            },
+        ],
     },
     {
         id: 'template_coding',
-        name: '코딩/프로그래밍 AI 활용 평가',
-        description: '프로그래밍 과제에서 AI를 학습 도구로 활용하는 능력 평가',
+        name: '코딩에서 AI 쓰기',
+        description: '프로그램을 만들며 AI와 나눈 대화를 봅니다',
         icon: '💻',
-        ethicsCheck: COMMON_ETHICS_CHECK,
+        ethicsCheck: ETHICS_CHECK,
         criteria: [
             {
                 id: 'problem_decomposition',
-                name: '문제 분해와 질문 전략',
-                description: '문제를 단계별로 분해하여 AI에게 효과적으로 질문했는가',
+                name: '문제 나누기',
+                description: '만들 것을 작은 일로 나누어 물었는가',
                 weight: 25,
                 levels: [
-                    { score: 5, description: '문제를 작은 단위로 분해하고, 각 단계에 맞는 구체적 질문을 순차적으로 함' },
-                    { score: 4, description: '문제를 나누어 질문하며, 맥락을 제공함' },
-                    { score: 3, description: '일부 분해하여 질문했으나 체계적이지 않음' },
-                    { score: 2, description: '"이거 만들어줘" 식의 포괄적 요청' },
-                    { score: 1, description: '전체 코드를 한 번에 요청함' }
-                ]
+                    { score: 5, description: '4점의 행동에 더해, 앞 단계가 되는지 확인하고 다음 단계로 간다' },
+                    { score: 4, description: '할 일을 스스로 나누어 말하고, 지금 할 부분의 입력과 결과를 알린다' },
+                    { score: 3, description: '한 부분을 짚어 어떻게 만들지 묻는다' },
+                    { score: 2, description: '만들 것의 기능을 말하지만 나누지 않고 한꺼번에 달라고 한다' },
+                    { score: 1, description: '무엇을 만들지만 말하고 전체 코드를 달라고 한다' },
+                ],
             },
             {
                 id: 'code_understanding',
-                name: '코드 이해 및 학습',
-                description: 'AI가 제공한 코드를 이해하고 학습하려는 노력이 있었는가',
+                name: '코드 이해하기',
+                description: '받은 코드를 이해했는지 스스로 살폈는가. 코드를 받은 적이 없으면 알 수 없음으로 둡니다.',
                 weight: 30,
                 levels: [
-                    { score: 5, description: 'AI 코드의 각 부분에 대해 질문하고, 이해한 내용을 자기 말로 설명하며, 변형을 시도함' },
-                    { score: 4, description: '코드 설명을 요청하고 이해하려는 노력이 보임' },
-                    { score: 3, description: '일부 질문이 있으나 깊은 이해 시도는 부족함' },
-                    { score: 2, description: '코드의 동작을 묻는 질문 없이 받은 코드를 그대로 실행함' },
-                    { score: 1, description: '코드 이해 없이 결과물만 가져감' }
-                ]
+                    { score: 5, description: '값이나 조건을 바꾸면 어떻게 될지 먼저 짐작하고, 실행한 결과와 비교한다' },
+                    { score: 4, description: '코드가 하는 일을 내 말로 설명하고 맞는지 살핀다' },
+                    { score: 3, description: '특정한 줄이나 함수를 짚어 뜻을 묻는다' },
+                    { score: 2, description: '코드 전체를 설명해 달라고만 한다' },
+                    { score: 1, description: '코드에 대한 말 없이 다음 코드를 달라고 한다' },
+                ],
             },
             {
                 id: 'debugging',
-                name: '디버깅 및 문제 해결',
-                description: '오류 발생 시 AI를 디버깅 파트너로 효과적으로 활용했는가',
+                name: '오류 찾기',
+                description: '오류가 났을 때 원인을 찾아갔는가. 오류가 난 적이 없으면 알 수 없음으로 둡니다.',
                 weight: 25,
                 levels: [
-                    { score: 5, description: '에러 메시지와 시도한 내용을 구체적으로 공유하며, AI 제안을 검증 후 적용함' },
-                    { score: 4, description: '에러 상황을 설명하고 AI 도움을 받아 해결함' },
-                    { score: 3, description: '단순히 에러를 붙여넣고 해결을 요청함' },
-                    { score: 2, description: '"안 돼요"처럼 상황 정보가 적은 요청이라, 무엇을 시도했는지 덧붙이면 도움받기 쉬움' },
-                    { score: 1, description: '에러가 난 뒤 원인을 묻거나 다시 시도하는 대화가 이어지지 않음' }
-                ]
+                    { score: 5, description: '원인을 짐작해 하나씩 바꿔 실행하고, 무엇이 원인이었는지 결과로 말한다' },
+                    { score: 4, description: '오류 내용과 함께 내가 해 본 것이나 짐작한 원인을 말한다' },
+                    { score: 3, description: '오류 내용과 오류가 난 곳을 알려 준다' },
+                    { score: 2, description: '오류 내용 없이 안 된다고만 한다' },
+                    { score: 1, description: '오류를 살피는 말 없이 코드를 새로 달라고 한다' },
+                ],
             },
             {
                 id: 'code_improvement',
-                name: '코드 개선 및 최적화',
-                description: 'AI를 활용하여 코드를 개선하고 더 나은 방법을 탐색했는가',
+                name: '코드 고쳐 쓰기',
+                description: '돌아가는 코드를 스스로 살펴 더 낫게 바꾸었는가. 코드가 돌아가기 전에 대화가 끝났으면 알 수 없음으로 둡니다.',
                 weight: 20,
                 levels: [
-                    { score: 5, description: '리팩토링, 성능 개선, 가독성 향상 등 다양한 관점에서 AI와 코드를 개선함' },
-                    { score: 4, description: '코드 개선을 위한 질문과 시도가 있음' },
-                    { score: 3, description: '일부 개선 요청이 있으나 제한적임' },
-                    { score: 2, description: '최초 작동 코드에 만족하고 개선하지 않음' },
-                    { score: 1, description: '작동하는 코드를 얻은 뒤 개선·최적화를 묻는 대화가 나타나지 않음' }
-                ]
-            }
-        ]
-    }
+                    { score: 5, description: '4점의 행동을 한 뒤, 바꾸기 전과 후를 실행해 비교한 결과를 말한다' },
+                    { score: 4, description: '고칠 곳을 스스로 짚고 까닭에 맞게 바꾸거나 바꿔 달라고 한다' },
+                    { score: 3, description: '더 나은 방법이 있는지 한 부분을 짚어 묻는다' },
+                    { score: 2, description: '짚는 곳 없이 더 좋게 바꿔 달라고 한다' },
+                    { score: 1, description: '돌아가는 코드를 받고 살피는 말 없이 끝낸다' },
+                ],
+            },
+        ],
+    },
 ]
 
 /**

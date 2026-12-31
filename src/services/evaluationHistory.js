@@ -17,7 +17,6 @@ export function saveEvaluationToHistory(result, rubricName) {
         date: new Date().toISOString(),
         rubricName,
         totalScore: result.totalScore,
-        grade: result.grade,
         criteriaScores: result.criteriaScores.map(cs => ({
             name: cs.name,
             score: cs.score,

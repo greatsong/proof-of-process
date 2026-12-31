@@ -1,148 +1,54 @@
 import { describe, it, expect } from 'vitest'
-import { synthesizeKRunResults, synthesizeResults } from '../synthesis'
+import { synthesizeKRunResults, weightedTotal } from '../synthesis'
 
-describe('synthesizeKRunResults', () => {
-    const makeResult = (score, criteria = []) => ({
-        totalScore: score,
-        grade: 'B',
-        criteriaScores: criteria,
-        characteristics: [`특징-${score}`],
-        qualitativeEvaluation: `평가-${score}`,
-        conversationFlow: `흐름-${'x'.repeat(score)}`,
-        suggestions: [`제안-${score}`],
-    })
+const rubric = { criteria: [{ id: 'a', weight: 50 }, { id: 'b', weight: 50 }] }
+const cs = (id, score, pending = 'unseen') => ({
+    criterionId: id, name: id, maxScore: 5, score, percentage: score && score * 20,
+    pending: score === null ? pending : null, quotes: score ? [{ turn: score, text: `${score}점 근거` }] : [], reason: `${score}점 까닭`, droppedQuotes: 0,
+})
+const run = (a, b, extra = {}) => {
+    const criteriaScores = [cs('a', a), cs('b', b)]
+    return { criteriaScores, totalScore: weightedTotal(criteriaScores, rubric), strength: null, nextStep: `${a}-${b}`, needsCare: false, ...extra }
+}
+const merged = (...runs) => synthesizeKRunResults(runs, rubric)
 
-    it('결과 1개 → 그대로 반환 (평균 = 원본)', () => {
-        const result = synthesizeKRunResults([makeResult(85)])
-        expect(result.totalScore).toBe(85)
-        expect(result.evaluationMeta.runs).toBe(1)
-    })
-
-    it('결과 3개 → 평균 점수 계산 정확성', () => {
-        const results = [makeResult(80), makeResult(90), makeResult(85)]
-        const result = synthesizeKRunResults(results)
-        expect(result.totalScore).toBe(85) // (80+90+85)/3 = 85
-    })
-
-    it('scoreRange (min/max) 정확성', () => {
-        const results = [makeResult(70), makeResult(90), makeResult(80)]
-        const result = synthesizeKRunResults(results)
-        expect(result.evaluationMeta.scoreRange.min).toBe(70)
-        expect(result.evaluationMeta.scoreRange.max).toBe(90)
-    })
-
-    it('variance = max - min', () => {
-        const results = [makeResult(70), makeResult(90)]
-        const result = synthesizeKRunResults(results)
-        expect(result.evaluationMeta.variance).toBe(20)
-    })
-
-    it('evaluationMeta.runs 카운트 정확성', () => {
-        const results = [makeResult(80), makeResult(85), makeResult(90)]
-        const result = synthesizeKRunResults(results)
-        expect(result.evaluationMeta.runs).toBe(3)
-    })
-
-    it('grade: calculateGrade(avgScore) 적용 확인', () => {
-        const results = [makeResult(95), makeResult(96)]
-        const result = synthesizeKRunResults(results)
-        // 평균 95.5 → 반올림 96 → A+
-        expect(result.grade).toBe('A+')
-    })
-
-    it('criteriaScores 평균 계산 (소수점 반올림)', () => {
-        const cs = (score) => [{ name: '질문', score, maxScore: 5 }]
-        const results = [
-            { ...makeResult(80), criteriaScores: cs(3) },
-            { ...makeResult(85), criteriaScores: cs(4) },
-            { ...makeResult(90), criteriaScores: cs(5) },
-        ]
-        const result = synthesizeKRunResults(results)
-        expect(result.criteriaScores[0].score).toBe(4) // (3+4+5)/3 = 4
-    })
-
-    it('characteristics 중복 제거 (Set), 최대 5개', () => {
-        const results = [
-            { ...makeResult(80), characteristics: ['A', 'B', 'C'] },
-            { ...makeResult(85), characteristics: ['B', 'C', 'D'] },
-            { ...makeResult(90), characteristics: ['D', 'E', 'F'] },
-        ]
-        const result = synthesizeKRunResults(results)
-        expect(result.characteristics.length).toBeLessThanOrEqual(5)
-        expect(new Set(result.characteristics).size).toBe(result.characteristics.length)
-    })
-
-    it('suggestions 중복 제거, 최대 4개', () => {
-        const results = [
-            { ...makeResult(80), suggestions: ['S1', 'S2'] },
-            { ...makeResult(85), suggestions: ['S2', 'S3'] },
-            { ...makeResult(90), suggestions: ['S3', 'S4', 'S5'] },
-        ]
-        const result = synthesizeKRunResults(results)
-        expect(result.suggestions.length).toBeLessThanOrEqual(4)
-    })
-
-    it('conversationFlow: 가장 긴 것 선택', () => {
-        const results = [
-            { ...makeResult(80), conversationFlow: 'a' },
-            { ...makeResult(85), conversationFlow: 'abc' },
-            { ...makeResult(90), conversationFlow: 'ab' },
-        ]
-        const result = synthesizeKRunResults(results)
-        expect(result.conversationFlow).toBe('abc')
-    })
+describe('합계', () => {
+    it('항목 점수와 가중치로 낸다', () => expect(run(4, 5).totalScore).toBe(90))
+    it('알 수 없는 항목이 하나라도 있으면 내지 않는다', () => expect(run(5, null).totalScore).toBeNull())
 })
 
-describe('synthesizeResults', () => {
-    const makeJSON = (score) => JSON.stringify({
-        totalScore: score,
-        grade: 'B',
-        criteriaScores: [{ name: '질문', score: 4, maxScore: 5 }],
-        characteristics: [`특징-${score}`],
-        qualitativeEvaluation: `평가-${score}`,
-        suggestions: [`제안-${score}`],
+describe('여러 번 평가', () => {
+    it('한 번만 튄 점수는 결과를 바꾸지 않는다', () => {
+        const r = merged(run(4, 4), run(1, 4), run(4, 4))
+        expect(r.criteriaScores[0].score).toBe(4)
+        expect(r.totalScore).toBe(80)
+        expect(r.evaluationMeta).toEqual({ runs: 3, scoreRange: { min: 50, max: 80 } })
     })
 
-    it('정상 JSON 텍스트 3개 → 종합 JSON 문자열 반환', () => {
-        const texts = [makeJSON(80), makeJSON(90), makeJSON(85)]
-        const result = JSON.parse(synthesizeResults(texts))
-        expect(result.totalScore).toBe(85)
+    it('점수, 근거, 까닭은 같은 평가의 것이다', () => {
+        const [a] = merged(run(2, 4), run(4, 4), run(3, 4)).criteriaScores
+        expect(a).toMatchObject({ score: 3, reason: '3점 까닭', quotes: [{ turn: 3, text: '3점 근거' }] })
     })
 
-    it('마크다운 코드블록 JSON 추출', () => {
-        const texts = ['```json\n' + makeJSON(80) + '\n```', makeJSON(90)]
-        const result = JSON.parse(synthesizeResults(texts))
-        expect(result.totalScore).toBe(85)
+    it('1, 3, 5점처럼 뒷받침하는 평가가 없으면 점수를 내지 않는다', () => {
+        const r = merged(run(1, 4), run(3, 4), run(5, 4))
+        expect(r.criteriaScores[0]).toMatchObject({ score: null, pending: 'split', quotes: [], scoreRange: { min: 1, max: 5 } })
+        expect(r.totalScore).toBeNull()
     })
 
-    it('파싱 실패한 항목 무시', () => {
-        const texts = [makeJSON(80), 'invalid json', makeJSON(90)]
-        const result = JSON.parse(synthesizeResults(texts))
-        expect(result.totalScore).toBe(85)
+    it('두 번만 성공했을 때 한 점 차이면 낮은 쪽, 두 점 넘게 다르면 내지 않는다', () => {
+        expect(merged(run(3, 4), run(4, 4)).criteriaScores[0].score).toBe(3)
+        expect(merged(run(2, 4), run(4, 4)).criteriaScores[0].pending).toBe('split')
     })
 
-    it('전부 파싱 실패 → 첫 텍스트 원본 반환', () => {
-        const texts = ['invalid1', 'invalid2']
-        const result = synthesizeResults(texts)
-        expect(result).toBe('invalid1')
+    it('절반 넘게 알 수 없음이면 알 수 없음이다', () => {
+        expect(merged(run(null, 4), run(null, 4), run(5, 4)).criteriaScores[0]).toMatchObject({ score: null, pending: 'unseen' })
+        expect(merged(run(null, 4), run(4, 4), run(4, 4)).criteriaScores[0].score).toBe(4)
     })
 
-    it('criteriaScores 인덱스 기반 평균', () => {
-        const texts = [
-            JSON.stringify({ totalScore: 80, criteriaScores: [{ name: '질문', score: 3, maxScore: 5 }], qualitativeEvaluation: 'a', characteristics: [], suggestions: [] }),
-            JSON.stringify({ totalScore: 90, criteriaScores: [{ name: '질문', score: 5, maxScore: 5 }], qualitativeEvaluation: 'b', characteristics: [], suggestions: [] }),
-        ]
-        const result = JSON.parse(synthesizeResults(texts))
-        expect(result.criteriaScores[0].score).toBe(4) // (3+5)/2 = 4
-    })
-
-    it('qualitativeEvaluation: "[의견 N]" 형식 병합', () => {
-        const texts = [
-            JSON.stringify({ totalScore: 80, criteriaScores: [], qualitativeEvaluation: '좋음', characteristics: [], suggestions: [] }),
-            JSON.stringify({ totalScore: 90, criteriaScores: [], qualitativeEvaluation: '우수', characteristics: [], suggestions: [] }),
-        ]
-        const result = JSON.parse(synthesizeResults(texts))
-        expect(result.qualitativeEvaluation).toContain('[의견 1]')
-        expect(result.qualitativeEvaluation).toContain('[의견 2]')
+    it('다음 할 일은 고른 점수와 가장 가까운 평가의 것이고, 도움 표시는 한 번이라도 나오면 남긴다', () => {
+        const r = merged(run(1, 1), run(4, 4), run(4, 5, { needsCare: true }))
+        expect(r.nextStep).toBe('4-4')
+        expect(r.needsCare).toBe(true)
     })
 })

@@ -1,179 +1,60 @@
-/**
- * CriteriaDetail - 항목별 평가 (점수 바 + 상세 피드백),
- *                  정성적 평가, 개선 제안
- */
+/** 접어 두는 부분: 참고 점수와 항목별 근거 */
 
-function getScoreBarWidth(score, maxScore = 5) {
-    return `${(score / maxScore) * 100}%`
+const PENDING_TEXT = {
+    unseen: '',
+    unverified: '내 말에서 근거를 찾지 못해 점수를 내지 않았어요. 선생님과 함께 확인해 주세요.',
+    split: '여러 번 평가한 점수가 크게 달라 점수를 내지 않았어요. 선생님과 함께 확인해 주세요.',
 }
 
-function getScoreLevel(score, maxScore) {
-    const percentage = (score / maxScore) * 100
-    if (percentage >= 90) return { label: '우수', className: 'level-excellent' }
-    if (percentage >= 70) return { label: '양호', className: 'level-good' }
-    if (percentage >= 50) return { label: '보통', className: 'level-average' }
-    if (percentage >= 30) return { label: '미흡', className: 'level-poor' }
-    return { label: '부족', className: 'level-low' }
-}
-
-/**
- * evidence 텍스트에서 「」 인용문을 검증 상태와 함께 렌더링
- */
-function renderEvidence(text, verifications) {
-    if (!text) return null
-    const parts = text.split(/(「[^」]*」)/)
-
-    return parts.map((part, i) => {
-        if (part.startsWith('「') && part.endsWith('」')) {
-            const quote = part.slice(1, -1)
-            const v = verifications?.find(v => v.quote === quote)
-            const status = v?.status || 'unknown'
-            const statusLabel = {
-                verified: '원문 확인됨',
-                similar: '유사 표현 존재',
-                unverified: '원문 미확인',
-                unknown: ''
-            }[status]
-
-            return (
-                <mark
-                    key={i}
-                    className={`evidence-quote evidence-${status}`}
-                    title={statusLabel}
-                >
-                    {part}
-                    {status !== 'unknown' && (
-                        <span className={`evidence-badge evidence-badge-${status}`}>
-                            {status === 'verified' ? ' ✓' : status === 'similar' ? ' ~' : ' ?'}
-                        </span>
-                    )}
-                </mark>
-            )
-        }
-        return <span key={i}>{part}</span>
-    })
-}
-
-function CriteriaDetail({ criteriaScores, qualitativeEvaluation, suggestions, verificationSummary, conversationFlow }) {
+function Criterion({ cs }) {
     return (
-        <>
-            {/* 인용 검증 요약 */}
-            {verificationSummary && verificationSummary.totalQuotes > 0 && (
-                <div className={`verification-summary card verification-${verificationSummary.reliability >= 70 ? 'high' : verificationSummary.reliability >= 40 ? 'mid' : 'low'}`}>
-                    <div className="verification-header">
-                        <span className="verification-icon">
-                            {verificationSummary.reliability >= 70 ? '🔒' : verificationSummary.reliability >= 40 ? '🔓' : '⚠️'}
-                        </span>
-                        <span className="verification-title">
-                            근거 인용 신뢰도: {verificationSummary.reliability}%
-                        </span>
-                    </div>
-                    <div className="verification-detail">
-                        총 {verificationSummary.totalQuotes}개 인용 중{' '}
-                        <span className="v-verified">{verificationSummary.verified}개 확인됨</span>,{' '}
-                        <span className="v-similar">{verificationSummary.similar}개 유사</span>,{' '}
-                        <span className="v-unverified">{verificationSummary.unverified}개 미확인</span>
-                    </div>
-                </div>
-            )}
-
-            {/* 항목별 평가 */}
-            <div className="criteria-scores card">
-                <h3>📋 항목별 평가</h3>
-                <div className="score-bars">
-                    {criteriaScores.map((cs, index) => {
-                        const level = getScoreLevel(cs.score, cs.maxScore)
-                        return (
-                        <div key={index} className="score-bar-item">
-                            <div className="score-bar-header">
-                                <span className="score-bar-name">{cs.name}</span>
-                                <div className="score-bar-meta">
-                                    <span className="score-bar-value">
-                                        {cs.score} / {cs.maxScore} ({cs.percentage}%)
-                                    </span>
-                                    <span className={`score-level-badge ${level.className}`}>
-                                        {level.label}
-                                    </span>
-                                </div>
-                            </div>
-                            <div className="score-bar-track">
-                                <div
-                                    className={`score-bar-fill ${level.className}`}
-                                    style={{ width: getScoreBarWidth(cs.score, cs.maxScore) }}
-                                />
-                            </div>
-
-                            {/* 상세 피드백 */}
-                            <div className="score-detail">
-                                {cs.evidence && (
-                                    <div className="detail-item evidence">
-                                        <span className="detail-label">📌 평가 근거</span>
-                                        <p>{renderEvidence(cs.evidence, cs.evidenceVerification)}</p>
-                                    </div>
-                                )}
-                                {cs.strengths && (
-                                    <div className="detail-item strengths">
-                                        <span className="detail-label">✅ 잘한 점</span>
-                                        <p>{cs.strengths}</p>
-                                    </div>
-                                )}
-                                {cs.weaknesses && (
-                                    <div className="detail-item weaknesses">
-                                        <span className="detail-label">⚠️ 미흡한 점</span>
-                                        <p>{cs.weaknesses}</p>
-                                    </div>
-                                )}
-                                {cs.improvement && (
-                                    <div className="detail-item improvement">
-                                        <span className="detail-label">💡 개선 팁</span>
-                                        <p>{cs.improvement}</p>
-                                    </div>
-                                )}
-                                {cs.nextSteps && (
-                                    <div className="detail-item next-steps">
-                                        <span className="detail-label">🎯 다음 단계</span>
-                                        <p>{cs.nextSteps}</p>
-                                    </div>
-                                )}
-                                {/* 이전 feedback 필드 폴백 */}
-                                {!cs.evidence && cs.feedback && (
-                                    <p className="score-bar-feedback">{cs.feedback}</p>
-                                )}
-                            </div>
-                        </div>
-                    )})}
-                </div>
+        <li className="criterion">
+            <div className="criterion-head">
+                <span className="criterion-name">{cs.name}</span>
+                <span className={cs.pending ? 'criterion-pending' : 'criterion-score'}>
+                    {cs.pending ? '이 대화로는 알 수 없음' : `${cs.score} / ${cs.maxScore}`}
+                </span>
             </div>
-
-            {/* 대화 흐름 분석 */}
-            {conversationFlow && (
-                <div className="conversation-flow card">
-                    <h3>🔄 대화 흐름 분석</h3>
-                    <div className="flow-content">
-                        {conversationFlow}
-                    </div>
-                </div>
+            {!cs.pending && (
+                <div className="criterion-track" aria-hidden="true"><div style={{ width: `${cs.percentage}%` }} /></div>
             )}
-
-            {/* 정성적 평가 */}
-            <div className="qualitative card">
-                <h3>📝 정성적 평가</h3>
-                <div className="qualitative-content">
-                    {qualitativeEvaluation}
-                </div>
-            </div>
-
-            {/* 개선 제안 */}
-            <div className="suggestions card">
-                <h3>💡 개선 제안</h3>
-                <ul className="suggestion-list">
-                    {suggestions.map((sugg, index) => (
-                        <li key={index}>{sugg}</li>
+            {cs.quotes.length > 0 && (
+                <ul className="quote-list" aria-label="내가 한 말에서 찾은 근거">
+                    {cs.quotes.map(({ turn, text }) => (
+                        <li key={`${turn}-${text}`}>
+                            <q>{text}</q>
+                            {turn > 0 && <span className="quote-turn">내 {turn}번째 말</span>}
+                        </li>
                     ))}
                 </ul>
-            </div>
+            )}
+            <p>{PENDING_TEXT[cs.pending] || cs.reason}</p>
+        </li>
+    )
+}
 
-        </>
+function CriteriaDetail({ result }) {
+    const { totalScore, criteriaScores, quoteSummary, evaluationMeta } = result
+    const pending = criteriaScores.filter(cs => cs.pending).length
+    return (
+        <details className="criteria-detail">
+            <summary>점수와 근거 보기</summary>
+            <p className="total-line">
+                {totalScore === null
+                    ? `알 수 없는 항목이 ${pending}개 있어 합계를 내지 않았어요. 점수가 낮다는 뜻이 아니에요.`
+                    : <>참고 점수 <strong>{totalScore}</strong> / 100</>}
+            </p>
+            {evaluationMeta?.runs > 1 && <p className="detail-note">{evaluationMeta.runs}번 평가해 가운데 점수를 썼어요.</p>}
+            <ul className="criteria-list">
+                {criteriaScores.map(cs => <Criterion key={cs.criterionId} cs={cs} />)}
+            </ul>
+            {quoteSummary?.shown > 0 && (
+                <p className="detail-note">
+                    근거로 든 말 {quoteSummary.shown}개는 모두 대화에 실제로 있는지 확인했어요.
+                    {quoteSummary.dropped > 0 && ` 그대로 찾지 못한 인용 ${quoteSummary.dropped}개는 뺐어요.`}
+                </p>
+            )}
+        </details>
     )
 }
 

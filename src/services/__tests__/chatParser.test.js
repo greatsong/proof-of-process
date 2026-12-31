@@ -6,7 +6,6 @@ import {
     geminiFormat,
     koreanFormat,
     unstructuredText,
-    shortText,
     multilineTurn,
 } from '../../test/fixtures/mockChatContent'
 

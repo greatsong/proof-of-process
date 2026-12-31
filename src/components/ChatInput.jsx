@@ -1,200 +1,122 @@
-import { useState, useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { parseChatContent, analyzeTurns } from '../services/chatParser'
+import { readChatFile } from '../services/readChatFile'
+import { MAX_CHAT_LEN, MAX_REFLECTION_LEN, MIN_CHAT_LEN } from '../../shared/limits.js'
 import './ChatInput.css'
 
-function ChatInput({ onSubmit, isLoading, disabled, initialContent }) {
-    const [inputMethod, setInputMethod] = useState('paste') // 'paste', 'file'
-    // 외부(공유 링크 등)에서 전달된 내용을 초기값으로 사용.
-    // Home 이 key 로 리마운트해 주므로, 새 내용이 오면 이 초기화가 다시 실행된다.
-    const [chatContent, setChatContent] = useState(() => initialContent || '')
-    const [reflection, setReflection] = useState('')
+const PLACEHOLDER = `AI와 나눈 대화를 처음부터 끝까지 복사해 붙여 넣으세요.
 
-    // 실시간 파싱 미리보기 (입력이 충분할 때만)
+예시
+사용자: 광합성이 뭐야? 화분으로 확인할 방법도 알려 줘.
+AI: 광합성은 ...`
+
+function ChatInput({ onSubmit, isLoading, disabled, initialContent, initialReflection }) {
+    const [inputMethod, setInputMethod] = useState('paste')
+    // 새 대화가 오면 Home이 key를 바꿔 다시 그리므로 처음 값만 받는다.
+    const [chatContent, setChatContent] = useState(() => initialContent || '')
+    const [reflection, setReflection] = useState(() => initialReflection || '')
+    const [error, setError] = useState('')
+
     const parseResult = useMemo(() => {
-        if (chatContent.trim().length < 50) return null
-        return parseChatContent(chatContent)
+        if (chatContent.trim().length < MIN_CHAT_LEN) return null
+        const result = parseChatContent(chatContent)
+        return { ...result, stats: result.parsed ? analyzeTurns(result.turns) : null }
     }, [chatContent])
 
-    const turnStats = useMemo(() => {
-        if (!parseResult?.parsed) return null
-        return analyzeTurns(parseResult.turns)
-    }, [parseResult])
-
-    const handleSubmit = async (e) => {
+    const handleSubmit = e => {
         e.preventDefault()
-
-        if (inputMethod === 'paste') {
-            if (!chatContent.trim()) return
-            onSubmit(chatContent, reflection)
+        if (!chatContent.trim()) return
+        if (chatContent.length > MAX_CHAT_LEN) {
+            setError(`대화가 너무 길어요. ${MAX_CHAT_LEN.toLocaleString('ko-KR')}자까지 넣을 수 있어요.`)
+            return
         }
+        setError('')
+        onSubmit(chatContent, reflection)
     }
 
-    const handleFileUpload = async (e) => {
+    const handleFile = async e => {
         const file = e.target.files?.[0]
         if (!file) return
-
         try {
-            const text = await readFileContent(file)
-            setChatContent(text)
-            setInputMethod('paste')
-        } catch (err) {
-            console.error('File read error:', err)
-            alert(`파일 읽기 실패: ${err.message}`)
+            setChatContent(await readChatFile(file))
+            setError('')
+        } catch {
+            setError('파일을 읽지 못했어요. 대화를 직접 붙여 넣어 주세요.')
         }
-    }
-
-    const readFileContent = (file) => {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader()
-
-            reader.onload = (e) => {
-                const content = e.target.result
-
-                if (file.name.endsWith('.json')) {
-                    try {
-                        const json = JSON.parse(content)
-                        if (Array.isArray(json)) {
-                            resolve(JSON.stringify(json, null, 2))
-                        } else {
-                            resolve(JSON.stringify(json, null, 2))
-                        }
-                    } catch {
-                        resolve(content)
-                    }
-                } else {
-                    resolve(content)
-                }
-            }
-
-            reader.onerror = () => reject(new Error('File reading failed'))
-            reader.readAsText(file)
-        })
+        setInputMethod('paste')
     }
 
     return (
         <div className="chat-input-container">
-            {/* Method Tabs */}
             <div className="method-tabs">
-                <button
-                    type="button"
-                    className={`method-tab ${inputMethod === 'paste' ? 'active' : ''}`}
-                    onClick={() => setInputMethod('paste')}
-                >
-                    📝 직접 붙여넣기
+                <button type="button" className={`method-tab ${inputMethod === 'paste' ? 'active' : ''}`}
+                    onClick={() => setInputMethod('paste')}>
+                    직접 붙여넣기
                 </button>
-                <button
-                    type="button"
-                    className={`method-tab ${inputMethod === 'file' ? 'active' : ''}`}
-                    onClick={() => setInputMethod('file')}
-                >
-                    📁 파일 업로드
+                <button type="button" className={`method-tab ${inputMethod === 'file' ? 'active' : ''}`}
+                    onClick={() => setInputMethod('file')}>
+                    파일 업로드
                 </button>
             </div>
 
             <form onSubmit={handleSubmit} className="chat-input-form">
-                {/* Paste Method */}
-                {inputMethod === 'paste' && (
+                {inputMethod === 'paste' ? (
                     <div className="input-section">
-                        <label htmlFor="chatContent" className="input-label">
-                            AI 채팅 내용을 붙여넣으세요
-                        </label>
+                        <label htmlFor="chatContent" className="input-label">AI 채팅 내용을 붙여넣으세요</label>
                         <textarea
                             id="chatContent"
                             className="input textarea chat-textarea"
                             value={chatContent}
-                            onChange={(e) => setChatContent(e.target.value)}
-                            placeholder="ChatGPT, Claude, Gemini 등에서 대화 내용을 복사해서 여기에 붙여넣으세요.&#10;&#10;예시:&#10;사용자: 프롬프트 엔지니어링이란 무엇인가요?&#10;AI: 프롬프트 엔지니어링은..."
+                            onChange={e => setChatContent(e.target.value)}
+                            placeholder={PLACEHOLDER}
+                            aria-describedby="chatContentHint"
                             disabled={isLoading || disabled}
                         />
-
-                        {/* 파싱 미리보기 */}
-                        {parseResult && (
-                            <div className={`parse-preview ${parseResult.parsed ? 'parse-success' : 'parse-fallback'}`}>
-                                {parseResult.parsed ? (
-                                    <>
-                                        <span className="parse-icon">✓</span>
-                                        <span className="parse-text">
-                                            대화 구조 감지: 학생 {turnStats?.userTurns || 0}회, AI {turnStats?.aiTurns || 0}회 (총 {turnStats?.totalTurns || 0}턴)
-                                            {turnStats?.questionLengthGrowth > 20 && (
-                                                <span className="parse-growth"> — 후반부 질문이 {turnStats.questionLengthGrowth}% 더 길어짐</span>
-                                            )}
-                                        </span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <span className="parse-icon">○</span>
-                                        <span className="parse-text">
-                                            대화 구조를 자동 감지하지 못했습니다. "사용자:" / "AI:" 형식으로 역할이 구분되면 더 정밀한 분석이 가능합니다.
-                                        </span>
-                                    </>
-                                )}
-                            </div>
-                        )}
-
-                        <p className="input-hint">
-                            💡 전체 대화를 복사하면 더 정확한 평가가 가능합니다
+                        <p className="input-hint" id="chatContentHint">
+                            건강, 가족, 연락처처럼 민감한 이야기와 다른 사람 이름은 지우고 넣어 주세요.
                         </p>
+                        {parseResult && (
+                            <p className={`parse-preview ${parseResult.parsed ? 'parse-success' : 'parse-fallback'}`}>
+                                {parseResult.parsed
+                                    ? `학생 말 ${parseResult.stats.userTurns}번, AI 말 ${parseResult.stats.aiTurns}번을 찾았어요.`
+                                    : '누가 한 말인지 나누지 못했어요. 줄 앞에 "사용자:", "AI:"를 붙이면 더 정확해요. 그대로 해도 평가는 됩니다.'}
+                            </p>
+                        )}
                     </div>
-                )}
-
-                {/* File Upload Method */}
-                {inputMethod === 'file' && (
+                ) : (
                     <div className="input-section">
-                        <label className="input-label">
-                            채팅 파일 업로드 (.txt, .json, .md, .html)
-                        </label>
+                        <label htmlFor="chatFile" className="input-label">채팅 파일 업로드 (.txt, .json, .md, .html, .csv)</label>
                         <div className="file-upload-area">
-                            <input
-                                type="file"
-                                id="chatFile"
-                                accept=".txt,.json,.md,.html,.csv"
-                                onChange={handleFileUpload}
-                                className="file-input"
-                                disabled={isLoading}
-                            />
+                            <input type="file" id="chatFile" className="file-input" accept=".txt,.json,.md,.html,.csv"
+                                onChange={handleFile} disabled={isLoading || disabled} />
                             <div className="file-upload-placeholder">
-                                <span className="upload-icon">📂</span>
-                                <p>클릭하여 파일을 선택하거나 이곳으로 드래그하세요</p>
-                                <p className="upload-hint">지원 형식: txt, json, html, md</p>
+                                <p>여기를 눌러 파일을 고르세요</p>
+                                <p className="upload-hint">파일은 이 브라우저 안에서만 읽어요</p>
                             </div>
                         </div>
                     </div>
                 )}
 
-                {/* Reflection Input (Always Visible) */}
-                <div className="input-section reflection-section">
-                    <label htmlFor="reflection" className="input-label optional-label">
-                        <span>추가 맥락 (선택사항)</span>
-                        <span className="badge-optional">정성평가 반영</span>
-                    </label>
+                <details className="input-section reflection-section" open={Boolean(reflection)}>
+                    <summary className="input-label">덧붙일 설명 (안 써도 돼요)</summary>
                     <textarea
                         id="reflection"
                         className="input textarea reflection-textarea"
+                        aria-label="덧붙일 설명"
                         value={reflection}
-                        onChange={(e) => setReflection(e.target.value)}
-                        placeholder="AI 채팅에는 없지만 평가에 반영하고 싶은 내용을 적어주세요.&#10;예: '직접 손으로 흐름도를 그려서 프로젝트를 기획했습니다.', '추가로 관련 논문을 찾아 읽어보았습니다.'&#10;(이 내용은 점수에는 반영되지 않고, 피드백에만 반영됩니다)"
+                        maxLength={MAX_REFLECTION_LEN}
+                        onChange={e => setReflection(e.target.value)}
+                        placeholder="AI 채팅에는 없지만 알려 주고 싶은 활동을 적어 주세요. 예: 손으로 흐름도를 그려 보았습니다."
                         disabled={isLoading || disabled}
                     />
-                </div>
+                    <p className="input-hint">점수에는 넣지 않고 전체 의견에만 참고해요.</p>
+                </details>
 
-                {/* Submit Button */}
-                <button
-                    type="submit"
-                    className="btn btn-primary btn-lg submit-btn"
-                    disabled={isLoading || disabled ||
-                        (inputMethod === 'paste' && !chatContent.trim()) ||
-                        (inputMethod === 'file' && !chatContent.trim())}
-                >
-                    {isLoading ? (
-                        <>
-                            <span className="spinner"></span>
-                            평가 시작 중...
-                        </>
-                    ) : (
-                        <>
-                            🚀 평가 시작
-                        </>
-                    )}
+                {error && <p className="form-error" role="alert">{error}</p>}
+
+                <button type="submit" className="btn btn-primary btn-lg submit-btn"
+                    disabled={isLoading || disabled || !chatContent.trim()}>
+                    {isLoading ? '평가 시작 중...' : '확인하고 평가 시작'}
                 </button>
             </form>
         </div>
